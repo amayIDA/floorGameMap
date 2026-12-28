@@ -285,9 +285,10 @@ export default function Home() {
             scores.
             <br />
             <br />
-            Choose Camera to track up to four players. Use F for fullscreen, V
-            to toggle the camera preview, Space to pause and R to reset. Escape
-            exits fullscreen.
+            Overhead mode follows one dark-haired player. For up to four players
+            with visible bodies, choose Feet or Body center in Settings. Use F
+            for fullscreen, V to toggle the camera preview, Space to pause and R
+            to reset. Escape exits fullscreen.
           </p>
         )}
         {(panel === "Settings" || panel === "Calibrate camera") && (
@@ -350,10 +351,13 @@ export default function Home() {
             />
           </label>
           <label>
-            Tracking point
+            Tracking mode
             <select
-              onChange={(e) => (game.current.body = e.target.value === "body")}
+              disabled={!ready}
+              style={{ maxWidth: "60%" }}
+              onChange={(e) => (game.current.mode = e.target.value)}
             >
+              <option value="head">Overhead · 1 head</option>
               <option value="feet">Feet</option>
               <option value="body">Body center</option>
             </select>

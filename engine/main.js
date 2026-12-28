@@ -1,5 +1,6 @@
 import { pitch, draw, cameraPreview } from "./render.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
+import { overheadTracker } from "./overhead.mjs";
 function projection(points) {
   const a = points.flatMap(([x, y], i) => {
     let u = +(i === 1 || i === 2),
@@ -31,6 +32,16 @@ function projection(points) {
   ];
 }
 export function mount(canvas, video, update, fps, message) {
+  const head = overheadTracker();
+  const sample = document.createElement("canvas");
+  const pixels = sample.getContext("2d", { willReadFrequently: true });
+  let mode = "head";
+  function clearTracking() {
+    head.reset();
+    poses = [];
+    players = [];
+    lastVideo = -1;
+  }
   const c = canvas.getContext("2d"),
     bg = document.createElement("canvas");
   let h = 500,
@@ -89,9 +100,7 @@ export function mount(canvas, video, update, fps, message) {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     video.srcObject = null;
-    poses = [];
-    players = [];
-    lastVideo = -1;
+    clearTracking();
   }
   async function start(deviceId) {
     stop();
@@ -134,14 +143,42 @@ export function mount(canvas, video, update, fps, message) {
       players[0].target = mouse;
       return;
     }
-    if (!model || video.readyState < 2 || lastVideo === video.currentTime)
-      return;
+    if (video.readyState < 2 || lastVideo === video.currentTime) return;
     lastVideo = video.currentTime;
+    if (mode === "head") {
+      const w = 230,
+        height = Math.round((w * video.videoHeight) / video.videoWidth);
+      if (sample.width !== w || sample.height !== height) {
+        sample.width = w;
+        sample.height = height;
+      }
+      pixels.drawImage(video, 0, 0, w, height);
+      const point = head.update(
+        pixels.getImageData(0, 0, w, height).data,
+        w,
+        height,
+        t,
+        (p) => {
+          const [u, v] = transform(p);
+          return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+        },
+      );
+      if (point) {
+        const [u, v] = transform(point);
+        const target = { x: u * 1100, y: v * h };
+        players = [{ ...(players[0] || target), target, source: point }];
+      } else players = [];
+      message(
+        "Camera active · " + players.length + " tracking points · Overhead",
+      );
+      return;
+    }
+    if (!model) return;
     const next = [];
     poses = model.detectForVideo(video, t).landmarks;
     for (let pose of poses) {
       let feet = [pose[31], pose[32]].filter((p) => p.visibility > 0.45);
-      if (api.body || !feet.length)
+      if (mode === "body" || !feet.length)
         feet = [
           {
             x: (pose[23].x + pose[24].x) / 2,
@@ -179,7 +216,7 @@ export function mount(canvas, video, update, fps, message) {
         );
       p.x += dx * s;
       p.y += dy * s;
-      if (paused) continue;
+      if (paused || p.source?.stale) continue;
       let x = b.x - p.x,
         y = b.y - p.y,
         d = Math.hypot(x, y);
@@ -245,7 +282,7 @@ export function mount(canvas, video, update, fps, message) {
       }
     }
     if (stream && api.preview && video.readyState >= 2)
-      cameraPreview(c, video, poses, players, h);
+      cameraPreview(c, video, poses, players, h, mode === "head");
     count++;
     if (t - since >= 1000) {
       fps(Math.round((count * 1000) / (t - since)));
@@ -255,6 +292,10 @@ export function mount(canvas, video, update, fps, message) {
     frame = requestAnimationFrame(tick);
   }
   const api = {
+    set mode(value) {
+      mode = value;
+      clearTracking();
+    },
     reset,
     start,
     stop,
@@ -266,7 +307,7 @@ export function mount(canvas, video, update, fps, message) {
       let f = projection(points);
       if (!f) return false;
       transform = f;
-      players = [];
+      clearTracking();
       return true;
     },
     destroy() {

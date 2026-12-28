@@ -6,6 +6,8 @@ Run npm test with the server on port 3000 and Chrome installed. This uses a synt
 
 ## Floor setup
 
+Settings → Tracking mode defaults to Overhead for one player. The green circle follows a compact dark head or cap that contrasts with its surroundings. It needs two consecutive observations to appear and holds the last position for up to 420 ms during brief occlusion. Amber means the position is stale and cannot kick. A similarly shaped dark object may attract the tracker. Keep clutter outside the calibrated area. This estimates player position, not individual kicks by each foot. Choose Feet or Body center for multiplayer when bodies are clearly visible.
+
 Camera mode shows a bottom-right live preview, including in fullscreen. Cyan lines show detected poses. Green dots mark the points used for kicks inside the calibrated floor. Press V or toggle Show camera preview in Settings to hide the feed while keeping tracking active.
 
 1. Connect the LED controller as a second display. Move the browser window onto that display. Use a landscape output.

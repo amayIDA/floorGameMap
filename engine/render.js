@@ -190,7 +190,7 @@ const bones = [
   [28, 32],
 ];
 
-export function cameraPreview(c, video, poses, players, h) {
+export function cameraPreview(c, video, poses, players, h, overhead) {
   const ratio = video.videoWidth / video.videoHeight;
   const w = Math.min(208, h * 0.25 * ratio);
   const height = w / ratio;
@@ -225,6 +225,12 @@ export function cameraPreview(c, video, poses, players, h) {
   }
   for (const { source } of players) {
     if (!source) continue;
+    if (source.r) {
+      circle(c, source.x * w, source.y * height, source.r * w);
+      c.lineWidth = 2;
+      c.strokeStyle = source.stale ? "#ffba59" : "#c0fa60";
+      c.stroke();
+    }
     circle(c, source.x * w, source.y * height, 4);
     c.fillStyle = "#c0fa60";
     c.fill();
@@ -241,7 +247,11 @@ export function cameraPreview(c, video, poses, players, h) {
   c.fillStyle = "white";
   c.font = "bold 9px Arial";
   c.fillText(
-    poses.length + (poses.length === 1 ? " person" : " people"),
+    overhead
+      ? players.length
+        ? "1 head"
+        : "Search"
+      : poses.length + (poses.length === 1 ? " person" : " people"),
     20,
     17,
   );

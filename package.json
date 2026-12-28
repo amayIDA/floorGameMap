@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test.mjs",
+    "test": "node overhead.test.mjs && node test.mjs",
     "dev": "vite build && next dev --webpack",
     "build": "vite build && next build --webpack",
     "start": "next start",
