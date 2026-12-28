@@ -1,0 +1,284 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0a0d10;
+  color: #f6f7fa;
+  font:
+    14px "Inter Variable",
+    sans-serif;
+  --lime: #c0fa60;
+  --line: #292e33;
+}
+header {
+  border-bottom: 1px solid #23272b;
+  background: #0e1114;
+}
+nav,
+main {
+  width: min(92%, 1220px, 145vh);
+  margin: auto;
+}
+nav,
+section,
+strong,
+button,
+small,
+footer,
+footer div,
+.switch,
+.top,
+.score,
+b,
+label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+nav {
+  height: 72px;
+}
+strong,
+h1,
+h2,
+.score span {
+  font-family: "Space Grotesk Variable";
+  letter-spacing: -0.045em;
+}
+strong {
+  font-size: 25px;
+  margin-right: auto;
+}
+strong svg {
+  color: var(--lime);
+}
+small {
+  font-size: 13px;
+  color: #bdc5ca;
+  margin-right: 16px;
+}
+i,
+em {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 10px #bcff6060;
+}
+button,
+select {
+  border: 1px solid #32383e;
+  border-radius: 9px;
+  background: #1b2025;
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+button svg,
+footer svg {
+  width: 18px;
+  height: 18px;
+}
+nav button,
+dialog section button {
+  padding: 9px;
+  background: transparent;
+  color: #c0c6cd;
+}
+button:hover {
+  background: #30373c;
+}
+button:disabled {
+  opacity: 0.5;
+}
+section,
+.top,
+label {
+  justify-content: space-between;
+}
+main section {
+  margin: clamp(20px, 4vh, 46px) 0 24px;
+}
+h1,
+h2 {
+  margin: 0;
+}
+h1 {
+  font-size: 38px;
+}
+p {
+  color: #a0a8b1;
+  margin: 5px 0 0;
+  line-height: 1.55;
+}
+.switch {
+  padding: 4px;
+  background: #13171b;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  gap: 2px;
+}
+.switch button {
+  background: transparent;
+  color: #acb4be;
+  border: none;
+}
+.switch .active,
+.full {
+  background: var(--lime);
+  color: #11170c;
+  border-color: transparent;
+}
+.full:hover {
+  background: #d0ff87;
+}
+article,
+dialog {
+  background: #13171b;
+  border: 1px solid var(--line);
+  border-radius: 19px;
+  overflow: hidden;
+  color: inherit;
+}
+.top,
+footer {
+  padding: 0 22px;
+  height: 66px;
+  position: relative;
+}
+b,
+code {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+b {
+  color: var(--lime);
+}
+code,
+footer div {
+  color: #a0aab3;
+}
+.score {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: 600;
+  gap: 12px;
+}
+.score span {
+  font-size: 25px;
+  margin: 0 5px;
+}
+u {
+  text-decoration: none;
+  color: #737d85;
+}
+em {
+  background: #40bcff;
+  box-shadow: none;
+  width: 10px;
+  height: 10px;
+}
+em:last-child {
+  background: #ff873d;
+}
+.field {
+  position: relative;
+}
+canvas,
+video {
+  display: block;
+  width: 100%;
+  touch-action: none;
+}
+canvas {
+  aspect-ratio: 2.22;
+}
+canvas:fullscreen {
+  height: 100vh;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: max-content;
+  height: 48px;
+}
+footer {
+  height: 76px;
+}
+footer div {
+  margin-right: auto;
+  font-size: 13px;
+}
+dialog {
+  width: min(94%, 530px);
+  padding: 24px;
+}
+dialog::backdrop {
+  background: #000a;
+}
+dialog p,
+label {
+  margin: 20px 0;
+}
+input {
+  accent-color: var(--lime);
+}
+.preview {
+  position: relative;
+  cursor: crosshair;
+}
+.preview i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 12px;
+}
+dialog footer {
+  justify-content: end;
+  padding: 0;
+}
+@media (max-width: 740px) {
+  main section {
+    align-items: start;
+    flex-direction: column;
+    gap: 16px;
+  }
+  small,
+  footer div {
+    display: none;
+  }
+  footer,
+  .top {
+    padding: 0 9px;
+    height: 58px;
+  }
+  button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  footer {
+    justify-content: center;
+    gap: 5px;
+  }
+  .score {
+    gap: 5px;
+    font-size: 12px;
+  }
+  code,
+  b {
+    font-size: 9px;
+  }
+  canvas {
+    aspect-ratio: 1.55;
+  }
+  h1 {
+    font-size: 31px;
+  }
+}
