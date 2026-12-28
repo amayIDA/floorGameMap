@@ -92,6 +92,17 @@ function peaks(hits) {
 }
 
 export function overheadTracker() {
+  return motionTracker(brightness, (gray, w, h, inside, radius) => {
+    const min = Math.max(4, Math.round(w * (radius ? radius * 0.76 : 0.03)));
+    return peaks(
+      candidates(gray, w, h, inside, min).filter(
+        (p) => !radius || p.r < w * radius * 1.65,
+      ),
+    );
+  });
+}
+
+export function motionTracker(preprocess, detect, shoes = false) {
   let tracks = [],
     previous,
     older,
@@ -105,7 +116,7 @@ export function overheadTracker() {
     inside = () => true,
     { limit = 4, flicker = true, radius = 0 } = {},
   ) {
-    const current = brightness(data, w, h);
+    const current = preprocess(data, w, h);
     let gray = current;
     // Median over three frames removes a one-frame rolling dark stripe or flash.
     if (
@@ -125,13 +136,8 @@ export function overheadTracker() {
     older = t - frameTime < 100 ? previous : null;
     previous = current;
     frameTime = t;
-    const min = Math.max(4, Math.round(w * (radius ? radius * 0.76 : 0.03)));
-    const hits = peaks(
-      candidates(gray, w, h, inside, min).filter(
-        (p) => !radius || p.r < w * radius * 1.65,
-      ),
-    );
-    tracks = tracks.filter((p) => t - p.t <= 420);
+    const hits = detect(gray, w, h, inside, radius);
+    tracks = tracks.filter((p) => t - p.t <= (shoes ? 180 : 420));
     const pairs = [];
     for (const p of tracks)
       for (const hit of hits) {
@@ -170,7 +176,8 @@ export function overheadTracker() {
     }
     tracks = tracks.filter((p) => p.count >= p.required || matched.has(p));
     // A transient arm or shoe near an existing player must not become a player.
-    const required = tracks.some((p) => p.count >= p.required) ? 4 : 2;
+    const required =
+      !shoes && tracks.some((p) => p.count >= p.required) ? 4 : 2;
     for (const hit of hits) {
       if (tracks.length >= limit) break;
       if (
@@ -195,7 +202,7 @@ export function overheadTracker() {
         x: p.x / w,
         y: p.y / h,
         r: p.r / w,
-        stale: t - p.t > 110,
+        stale: t - p.t > (shoes ? 0 : 110),
       }));
   }
   return {

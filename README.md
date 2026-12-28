@@ -6,6 +6,15 @@ Run npm test with the server on port 3000 and Chrome installed. This uses a synt
 
 ## Floor setup
 
+### Direct shoes (default)
+
+Apply the four camera corners and put the browser fullscreen on the LED floor. The shoe modes bypass head tracking, pose inference, height correction and five-point calibration. Use up to two visible contacts per player, with a maximum of eight. The count represents shoes, not identified people.
+
+- **Direct shoes** looks for dark shoe shapes surrounded by the teal/green floor. Keep the camera fixed and include only the LED floor inside the four corners. Check the green circles against the shoes in the preview. Shadows, clothing, similar graphics or hidden feet can cause false or missing contacts.
+- **Shoes · pink tape** looks for bright pink patches. Place one visible patch on the toe of each shoe. Check the camera sees the color clearly and avoid other pink objects. This can help with mixed footwear.
+
+Only the optional head mode uses the height and five-point settings below.
+
 ### Height and player calibration
 
 The bottom-right live preview shows the tracked head during all five targets. Press V to show or hide it. Check that the green circle follows your head. Amber means tracking has gone stale. Only fresh, steady samples advance the capture percentage.

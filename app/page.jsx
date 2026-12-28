@@ -31,7 +31,7 @@ export default function Home() {
     [panel, show] = useState(""),
     [fps, setFPS] = useState(0),
     [preview, setPreview] = useState(true),
-    [mode, setMode] = useState("head"),
+    [mode, setMode] = useState("shoes"),
     [limit, setLimit] = useState(4),
     [flicker, setFlicker] = useState(true),
     [settings, setSettings] = useState(defaults),
@@ -327,10 +327,10 @@ export default function Home() {
             scores.
             <br />
             <br />
-            Overhead mode follows up to four distinct dark heads. For players
-            with visible bodies, choose Feet or Body center in Settings. Use F
-            for fullscreen, V to toggle the camera preview, Space to pause and R
-            to reset. Escape exits fullscreen.
+            Direct shoes follows visible dark shoes against the green pitch. Use
+            the four floor corners to align kicks. Use F for fullscreen, V to
+            toggle the camera preview, Space to pause and R to reset. Escape
+            exits fullscreen.
           </p>
         )}
         {(panel === "Settings" || panel === "Calibrate camera") && (
@@ -403,12 +403,14 @@ export default function Home() {
                 game.current.mode = e.target.value;
               }}
             >
-              <option value="head">Overhead · up to 4</option>
-              <option value="feet">Feet</option>
+              <option value="shoes">Direct shoes</option>
+              <option value="tape">Shoes · pink tape</option>
+              <option value="head">Overhead · heads</option>
+              <option value="feet">Feet · full pose</option>
               <option value="body">Body center</option>
             </select>
           </label>
-          {mode === "head" && (
+          {["head", "shoes", "tape"].includes(mode) && (
             <div className="heightSettings">
               <label>
                 Maximum players
@@ -435,73 +437,91 @@ export default function Home() {
                   }}
                 />
               </label>
-              <p>
-                Calibrate with one player. The height and head size estimate
-                apply to everyone. Keep heads in view and separated.
-              </p>
-              <label>
-                Height compensation
-                <input
-                  type="checkbox"
-                  checked={settings.enabled}
-                  onChange={(e) =>
-                    change({ ...settings, enabled: e.target.checked })
-                  }
-                />
-              </label>
-              {Object.entries({
-                camera: "Camera height (cm)",
-                player: "Player height (cm)",
-                x: "Camera position X (%)",
-                y: "Camera position Y (%)",
-              }).map(([key, title]) => (
-                <label key={key}>
-                  {title}
-                  <input
-                    type="number"
-                    step="any"
-                    value={settings[key]}
-                    onChange={(e) =>
-                      change({
-                        ...settings,
-                        [key]:
-                          e.target.value === "" ? "" : Number(e.target.value),
-                      })
-                    }
-                  />
-                </label>
-              ))}
-              {!valid(settings) && (
-                <p role="alert">
-                  Fill every field. Camera height must exceed player height and
-                  both must be positive. The last valid settings remain active.
+              {mode !== "head" ? (
+                <p>
+                  {mode === "tape"
+                    ? "Put bright pink tape on the top of each shoe near the toe."
+                    : "Wear dark shoes that contrast with the green LED floor."}{" "}
+                  Apply the four floor corners. Each visible shoe can kick
+                  independently. Height and five-point settings apply only to
+                  head tracking.
                 </p>
-              )}
-              <p>
-                Measure to the lens and the top of the head. X and Y mark the
-                floor point directly below the lens, measured from the left and
-                top. A centered camera is 50%, 50%.
-              </p>
-              <h3>5-point player calibration</h3>
-              <p>
-                {!camera || !game.current?.floorReady
-                  ? "Select Camera and apply the four floor corners first."
-                  : "Use the LED display. Stand on each numbered target for 1.5 seconds. Escape cancels. Changing measurements or floor corners clears the fit."}
-              </p>
-              {result && result !== "Applied" && <p role="status">{result}</p>}
-              <button
-                className="full"
-                disabled={
-                  !valid(settings) || !camera || !game.current?.floorReady
-                }
-                onClick={calibrate}
-              >
-                Start 5-point calibration
-              </button>
-              {game.current?.calibrated && (
-                <button onClick={() => change({ ...settings })}>
-                  Clear 5-point calibration
-                </button>
+              ) : (
+                <>
+                  <p>
+                    Calibrate with one player. The height and head size estimate
+                    apply to everyone. Keep heads in view and separated.
+                  </p>
+                  <label>
+                    Height compensation
+                    <input
+                      type="checkbox"
+                      checked={settings.enabled}
+                      onChange={(e) =>
+                        change({ ...settings, enabled: e.target.checked })
+                      }
+                    />
+                  </label>
+                  {Object.entries({
+                    camera: "Camera height (cm)",
+                    player: "Player height (cm)",
+                    x: "Camera position X (%)",
+                    y: "Camera position Y (%)",
+                  }).map(([key, title]) => (
+                    <label key={key}>
+                      {title}
+                      <input
+                        type="number"
+                        step="any"
+                        value={settings[key]}
+                        onChange={(e) =>
+                          change({
+                            ...settings,
+                            [key]:
+                              e.target.value === ""
+                                ? ""
+                                : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  {!valid(settings) && (
+                    <p role="alert">
+                      Fill every field. Camera height must exceed player height
+                      and both must be positive. The last valid settings remain
+                      active.
+                    </p>
+                  )}
+                  <p>
+                    Measure to the lens and the top of the head. X and Y mark
+                    the floor point directly below the lens, measured from the
+                    left and top. A centered camera is 50%, 50%.
+                  </p>
+                  <h3>5-point player calibration</h3>
+                  <p>
+                    {!camera || !game.current?.floorReady
+                      ? "Select Camera and apply the four floor corners first."
+                      : "Use the LED display. Stand on each numbered target for 1.5 seconds. Escape cancels. Changing measurements or floor corners clears the fit."}
+                  </p>
+                  {result && result !== "Applied" && (
+                    <p role="status">{result}</p>
+                  )}
+                  <button
+                    className="full"
+                    disabled={
+                      !valid(settings) || !camera || !game.current?.floorReady
+                    }
+                    onClick={calibrate}
+                  >
+                    Start 5-point calibration
+                  </button>
+                  {game.current?.calibrated && (
+                    <button onClick={() => change({ ...settings })}>
+                      Clear 5-point calibration
+                    </button>
+                  )}
+                </>
               )}
             </div>
           )}

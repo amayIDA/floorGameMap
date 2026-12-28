@@ -98,3 +98,49 @@ for (let i = 0; i < 10; i++) {
   });
   assert.equal(found.length, i === 0 ? 0 : i < 5 ? 1 : 2);
 }
+
+import { shoeTracker, tapeTracker } from "./engine/shoes.mjs";
+const sw = 320,
+  sh = 180;
+function footwear(tape = false) {
+  const frame = new Uint8Array(sw * sh * 4);
+  for (let i = 0; i < sw * sh; i++) {
+    const x = i % sw,
+      y = Math.floor(i / sw);
+    const shoe = (((x % 40) - 20) / 5) ** 2 + ((y - 80) / 12) ** 2 <= 1;
+    const round = Math.hypot(x - 130, y - 140) < 19;
+    const marker = tape && shoe && y < 75;
+    frame.set(
+      marker
+        ? [250, 35, 168, 255]
+        : shoe || round
+          ? [14, 16, 16, 255]
+          : [15, 143, 136, 255],
+      4 * i,
+    );
+  }
+  return frame;
+}
+for (const [tracker, tape] of [
+  [shoeTracker(), false],
+  [tapeTracker(), true],
+]) {
+  const scan = (t) =>
+    tracker.scan(footwear(tape), sw, sh, t, () => true, { limit: 8 });
+  scan(0);
+  const feet = scan(33);
+  assert.equal(feet.length, 8);
+  for (let i = 0; i < 8; i++)
+    assert.ok(
+      feet.some(
+        (p) =>
+          Math.abs(p.x * sw - (20 + 40 * i)) < 5 &&
+          Math.abs(p.y * sh - 80) < 12,
+      ),
+    );
+  assert.equal(
+    tracker.scan(new Uint8Array(sw * sh * 4), sw, sh, 400).length,
+    0,
+  );
+}
+console.log("Eight independent shoe contacts passed");

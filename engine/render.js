@@ -196,7 +196,7 @@ export function cameraPreview(
   poses,
   players,
   h,
-  overhead,
+  mode,
   calibrating = false,
 ) {
   const ratio = video.videoWidth / video.videoHeight;
@@ -261,13 +261,17 @@ export function cameraPreview(
   c.fillStyle = "white";
   c.font = "bold 9px Arial";
   c.fillText(
-    overhead
+    mode === "shoes" || mode === "tape"
       ? players.length
-        ? players.length === 1
-          ? "1 head"
-          : players.length + " heads"
+        ? players.length + (players.length === 1 ? " shoe" : " shoes")
         : "Search"
-      : poses.length + (poses.length === 1 ? " person" : " people"),
+      : mode === "head"
+        ? players.length
+          ? players.length === 1
+            ? "1 head"
+            : players.length + " heads"
+          : "Search"
+        : poses.length + (poses.length === 1 ? " person" : " people"),
     20,
     17,
   );

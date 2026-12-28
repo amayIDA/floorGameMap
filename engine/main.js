@@ -1,6 +1,7 @@
 import { pitch, draw, cameraPreview } from "./render.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { overheadTracker } from "./overhead.mjs";
+import { shoeTracker, tapeTracker } from "./shoes.mjs";
 import {
   defaults,
   valid,
@@ -42,7 +43,9 @@ export function mount(canvas, video, update, fps, message) {
   const head = overheadTracker();
   const sample = document.createElement("canvas");
   const pixels = sample.getContext("2d", { willReadFrequently: true });
-  let mode = "head";
+  let mode = "shoes";
+  const trackers = { shoes: shoeTracker(), tape: tapeTracker(), head };
+  const needsPose = () => mode === "body" || mode === "feet";
   let heights = defaults,
     residual = null,
     session = null,
@@ -62,7 +65,7 @@ export function mount(canvas, video, update, fps, message) {
   }
   document.addEventListener("fullscreenchange", fullscreenChange);
   function clearTracking() {
-    head.reset();
+    for (const tracker of Object.values(trackers)) tracker.reset();
     poses = [];
     players = [];
     lastVideo = -1;
@@ -150,21 +153,30 @@ export function mount(canvas, video, update, fps, message) {
     video.srcObject = s;
     await video.play();
     if (id !== version) return false;
-    if (!model) {
-      const files = await FilesetResolver.forVisionTasks("/wasm");
-      const detector = await PoseLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: "/pose.task" },
-        runningMode: "VIDEO",
-        numPoses: 4,
-        minPoseDetectionConfidence: 0.4,
-      });
-      if (id !== version) {
-        detector.close();
-        return false;
-      }
-      model = detector;
-    }
+    if (needsPose()) await loadPose(id);
     return id === version;
+  }
+  let loading;
+  async function loadPose(id) {
+    if (!model && loading !== id) {
+      loading = id;
+      try {
+        const files = await FilesetResolver.forVisionTasks("/wasm");
+        const detector = await PoseLandmarker.createFromOptions(files, {
+          baseOptions: { modelAssetPath: "/pose.task" },
+          runningMode: "VIDEO",
+          numPoses: 4,
+          minPoseDetectionConfidence: 0.4,
+        });
+        if (id !== version) {
+          detector.close();
+          return false;
+        }
+        model = detector;
+      } finally {
+        if (loading === id) loading = undefined;
+      }
+    }
   }
   function track(t) {
     if (!stream) {
@@ -173,7 +185,7 @@ export function mount(canvas, video, update, fps, message) {
       return;
     }
     if (video.readyState < 2 || lastVideo === video.currentTime) {
-      if (mode === "head" && t - lastFrameTime > 110) {
+      if (!needsPose() && t - lastFrameTime > 110) {
         for (const player of players)
           if (player.source) player.source.stale = true;
         session?.capture(null, t);
@@ -183,33 +195,35 @@ export function mount(canvas, video, update, fps, message) {
     }
     lastFrameTime = t;
     lastVideo = video.currentTime;
-    if (mode === "head") {
-      const w = 230,
+    if (!needsPose()) {
+      const direct = mode !== "head";
+      const project = direct ? transform : projectHead;
+      const w = direct ? 320 : 230,
         height = Math.round((w * video.videoHeight) / video.videoWidth);
       if (sample.width !== w || sample.height !== height) {
         sample.width = w;
         sample.height = height;
       }
       pixels.drawImage(video, 0, 0, w, height);
-      const points = head.scan(
+      const points = trackers[mode].scan(
         pixels.getImageData(0, 0, w, height).data,
         w,
         height,
         t,
         (p) => {
           if (session) return true;
-          const [u, v] = projectHead(p);
+          const [u, v] = project(p);
           return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         },
         {
-          limit: session ? 1 : api.limit,
+          limit: session ? 1 : direct ? api.limit * 2 : api.limit,
           flicker: api.flicker,
           radius: session ? 0 : residual?.radius,
         },
       );
       const previous = players;
       players = points.map((point) => {
-        const [u, v] = projectHead(point);
+        const [u, v] = project(point);
         const target = { x: u * 1100, y: v * h };
         const old = previous.find((p) => p.source?.id === point.id);
         return { ...(old || target), target, source: point };
@@ -232,8 +246,9 @@ export function mount(canvas, video, update, fps, message) {
       message(
         "Camera active · " +
           players.length +
-          " tracking points · Overhead" +
-          (residual ? " · 5-point active" : ""),
+          " tracking points · " +
+          (direct ? (mode === "tape" ? "Pink tape" : "Shoes") : "Overhead") +
+          (!direct && residual ? " · 5-point active" : ""),
       );
       return;
     }
@@ -242,7 +257,7 @@ export function mount(canvas, video, update, fps, message) {
     poses = model.detectForVideo(video, t).landmarks;
     for (let pose of poses) {
       let feet = [pose[31], pose[32]].filter((p) => p.visibility > 0.45);
-      if (mode === "body" || !feet.length)
+      if (mode === "body")
         feet = [
           {
             x: (pose[23].x + pose[24].x) / 2,
@@ -331,7 +346,7 @@ export function mount(canvas, video, update, fps, message) {
     if (session) {
       renderSession(c, h, session, players[0]?.source, video.readyState >= 2);
       if (api.preview && video.readyState >= 2)
-        cameraPreview(c, video, [], players, h, true, true);
+        cameraPreview(c, video, [], players, h, mode, true);
       frame = requestAnimationFrame(tick);
       return;
     }
@@ -353,7 +368,7 @@ export function mount(canvas, video, update, fps, message) {
       }
     }
     if (stream && api.preview && video.readyState >= 2)
-      cameraPreview(c, video, poses, players, h, mode === "head");
+      cameraPreview(c, video, poses, players, h, mode);
     count++;
     if (t - since >= 1000) {
       fps(Math.round((count * 1000) / (t - since)));
@@ -395,6 +410,14 @@ export function mount(canvas, video, update, fps, message) {
     set mode(value) {
       mode = value;
       clearTracking();
+      if (stream && needsPose() && !model) {
+        const id = version;
+        message("Loading pose model…");
+        loadPose(id).catch(() => {
+          if (id === version && needsPose())
+            message("Pose model unavailable. Choose Direct shoes in Settings.");
+        });
+      }
     },
     reset,
     start,

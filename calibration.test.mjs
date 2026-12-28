@@ -8,6 +8,10 @@ try {
   });
   page.setDefaultTimeout(6000);
   page.on("pageerror", console.error);
+  let poseRequested = false;
+  page.on("request", (req) => {
+    if (req.url().includes("/pose.task")) poseRequested = true;
+  });
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       const v = document.createElement("canvas");
@@ -15,8 +19,15 @@ try {
       v.height = 520;
       const c = v.getContext("2d");
       setInterval(() => {
-        c.fillStyle = "#eee";
+        c.fillStyle = window.shoes ? "#0d8f88" : "#eee";
         c.fillRect(0, 0, 920, 520);
+        if (window.shoes)
+          for (const x of [431, 320]) {
+            c.fillStyle = "#111";
+            c.beginPath();
+            c.ellipse(x, 260, 14, 34, 0, 0, Math.PI * 2);
+            c.fill();
+          }
         if (window.head) {
           c.fillStyle = "#111";
           c.beginPath();
@@ -42,7 +53,33 @@ try {
   ])
     await video.click({ position: { x: 2 + x * (w - 4), y: 2 + y * (h - 4) } });
   await click("Apply calibration");
+  await page.evaluate(() => (window.shoes = true));
+  await page.getByText(/2 tracking points · Shoes/).waitFor();
+  assert.equal(poseRequested, false);
+  await page.waitForTimeout(400);
+  assert.ok(
+    await page.locator("canvas").evaluate((canvas) => {
+      const ctx = canvas.getContext("2d"),
+        w = canvas.width,
+        h = canvas.height;
+      const data = ctx.getImageData(
+        w * 0.55,
+        h * 0.46,
+        w * 0.22,
+        h * 0.08,
+      ).data;
+      return data.some(
+        (v, i) =>
+          i % 4 === 0 && v > 220 && data[i + 1] > 220 && data[i + 2] > 220,
+      );
+    }),
+    "Direct shoe contact should kick the ball",
+  );
+  await page.evaluate(() => (window.shoes = false));
+  await page.getByText(/0 tracking points · Shoes/).waitFor();
+  await click("Reset");
   await click("Settings");
+  await page.getByLabel("Tracking mode").selectOption("head");
   await page.getByLabel("Camera height (cm)").fill("270");
   await page.getByLabel("Player height (cm)").fill("180");
   await click("Start 5-point calibration");
@@ -111,6 +148,7 @@ try {
   await page.reload();
   await page.getByText("System online").waitFor();
   await click("Settings");
+  await page.getByLabel("Tracking mode").selectOption("head");
   assert.equal(await page.getByLabel("Camera height (cm)").inputValue(), "270");
   console.log("Fullscreen calibration and saved heights passed");
 } finally {
