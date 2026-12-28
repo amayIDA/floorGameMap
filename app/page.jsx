@@ -75,7 +75,6 @@ export default function Home() {
         !game.current.scanFloor((outcome) => {
           if (outcome === "Aligned") {
             mark([]);
-            setPreview(false);
             return;
           }
           if (document.fullscreenElement === canvas.current)
@@ -576,7 +575,7 @@ export default function Home() {
             <p>
               Move this window onto the LED display and clear the floor. Keep it
               empty through all five pink targets and the pitch scan. Play
-              starts fullscreen. Press V to check the camera.
+              starts fullscreen. Press V to hide or show the camera.
             </p>
             <button className="full" onClick={scanFloor}>
               <ScanLine />

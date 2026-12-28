@@ -233,16 +233,33 @@ export function cameraPreview(
     c.lineWidth = 1.8;
     c.stroke();
   }
-  for (const { source } of players) {
+  for (const { source, feet } of players) {
     if (!source) continue;
+    // Keep shoe contacts inside the preview. The pitch shows one marker.
+    for (const foot of feet ?? []) {
+      const x = foot.source.x * w,
+        y = foot.source.y * height;
+      c.beginPath();
+      c.moveTo(source.x * w, source.y * height);
+      c.lineTo(x, y);
+      c.strokeStyle = "#53eaff";
+      c.lineWidth = 1.5;
+      c.stroke();
+      circle(c, x, y, 3);
+      c.fillStyle = "#53eaff";
+      c.fill();
+      c.strokeStyle = "#06242b";
+      c.stroke();
+    }
+    const color = source.stale || feet?.length === 0 ? "#ffba59" : "#c0fa60";
     if (source.r) {
       circle(c, source.x * w, source.y * height, source.r * w);
       c.lineWidth = 2;
-      c.strokeStyle = source.stale ? "#ffba59" : "#c0fa60";
+      c.strokeStyle = color;
       c.stroke();
     }
-    circle(c, source.x * w, source.y * height, 4);
-    c.fillStyle = source.stale ? "#ffba59" : "#c0fa60";
+    circle(c, source.x * w, source.y * height, feet ? 2 : 4);
+    c.fillStyle = color;
     c.fill();
     c.strokeStyle = "#102000";
     c.stroke();
@@ -253,13 +270,14 @@ export function cameraPreview(
   }
   c.fillStyle = "#070d11db";
   c.beginPath();
-  c.roundRect(5, 5, 65, 17, 5);
+  c.roundRect(5, 5, 89, 17, 5);
   c.fill();
   c.fillStyle = "#c0fa60";
   circle(c, 13, 13.5, 2.5);
   c.fill();
   c.fillStyle = "white";
   c.font = "bold 9px Arial";
+  c.fillText("LIVE", 20, 17);
   c.fillText(
     mode === "shoes" || mode === "tape"
       ? players.length
@@ -272,7 +290,7 @@ export function cameraPreview(
             : players.length + " heads"
           : "Search"
         : poses.length + (poses.length === 1 ? " person" : " people"),
-    20,
+    48,
     17,
   );
   c.restore();

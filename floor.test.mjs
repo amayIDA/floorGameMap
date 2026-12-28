@@ -40,6 +40,26 @@ try {
   );
   await p.waitForTimeout(500);
   assert.match(await p.locator("body").textContent(), /0 players/);
+  // The LIVE dot is in the preview, on the same fullscreen game canvas.
+  const preview = (visible) =>
+    p.waitForFunction((expected) => {
+      const canvas = document.fullscreenElement;
+      const scale = canvas.width / 1100;
+      const [r, g, b] = canvas
+        .getContext("2d")
+        .getImageData(
+          canvas.width - 209 * scale,
+          canvas.height - 117.5 * scale,
+          1,
+          1,
+        ).data;
+      return (r > 160 && g > 215 && b < 140) === expected;
+    }, visible);
+  await preview(true);
+  await p.keyboard.press("v");
+  await preview(false);
+  await p.keyboard.press("v");
+  await preview(true);
   await p.evaluate(() => (window.person = true));
   await p.waitForFunction(() =>
     document.body.textContent.includes("1 player · Shoes"),
