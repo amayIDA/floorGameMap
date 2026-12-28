@@ -10,9 +10,11 @@ Run npm test with the server on port 3000 and Chrome installed. This uses a synt
 
 Move the browser onto the LED display. Select Camera, clear the floor and click Scan empty floor. Stay off until the five pink targets and the empty pitch scan finish. The app maps the targets to the display, checks the center and captures a reference of the pitch. It stays fullscreen and hides the preview to prevent camera feedback. Press V to inspect tracking. Repeat after moving the camera, changing the output or reloading. The camera must see the playing area. Missing edges cannot be tracked. Manual corner alignment remains available without background filtering.
 
-Direct shoes ignores a narrow perimeter after scanning (5.5% on each side and 7.5% at top and bottom) to reduce detections along seams. The shoe modes bypass head tracking, pose inference, height correction and five-point player calibration. Use up to two visible contacts per player, with a maximum of eight. The count represents shoes, not identified people.
+Direct shoes ignores a narrow perimeter after scanning (5.5% on each side and 7.5% at top and bottom) to reduce detections along seams. The shoe modes bypass head tracking, pose inference, height correction and five-point player calibration. Nearby shoe tracks share one player marker. Either shoe can kick, and the midpoint itself cannot. A briefly held marker without a fresh shoe cannot kick.
 
-- **Direct shoes** looks for dark shoe shapes and brown toe patches against the teal/green floor. Check the green circles against the shoes in the preview. Shadows, clothing, similar graphics or hidden feet can cause false or missing contacts.
+Set Maximum players to 1 · Solo for a hard limit of one marker. This setting is remembered on this browser. For multiplayer select 2–4 and have each new player stand apart with both feet visible for a moment before approaching. Grouping relies on proximity and motion, so players standing close together may merge.
+
+- **Direct shoes** looks for dark shoe shapes and brown toe patches against the teal/green floor. The preview shows one circle per player. Shadows, clothing, similar graphics or hidden feet can cause false or missing contacts.
 - **Shoes · pink tape** looks for bright pink patches. Place one visible patch on the toe of each shoe. Check the camera sees the color clearly and avoid other pink objects. This can help with mixed footwear.
 
 Only the optional head mode uses the height and five-point settings below.

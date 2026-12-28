@@ -3,6 +3,7 @@ import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { overheadTracker } from "./overhead.mjs";
 import { shoeTracker, tapeTracker } from "./shoes.mjs";
 import { FloorSetup } from "./floor.mjs";
+import { playerTracker } from "./players.mjs";
 import {
   defaults,
   valid,
@@ -42,6 +43,7 @@ function projection(points) {
 }
 export function mount(canvas, video, update, fps, message) {
   const head = overheadTracker();
+  const people = playerTracker();
   const sample = document.createElement("canvas");
   const pixels = sample.getContext("2d", { willReadFrequently: true });
   let mode = "shoes";
@@ -67,6 +69,7 @@ export function mount(canvas, video, update, fps, message) {
   }
   document.addEventListener("fullscreenchange", fullscreenChange);
   function clearTracking() {
+    people.reset();
     for (const tracker of Object.values(trackers)) tracker.reset();
     poses = [];
     players = [];
@@ -92,6 +95,7 @@ export function mount(canvas, video, update, fps, message) {
     transform = ({ x, y }) => [x, y];
   const mouse = { x: 362, y: 300 };
   function resize() {
+    if (stream && !session) clearTracking();
     h = (1100 * canvas.clientHeight) / canvas.clientWidth;
     const scale = Math.min(3, (canvas.clientWidth * devicePixelRatio) / 1100);
     canvas.width = bg.width = 1100 * scale;
@@ -107,6 +111,7 @@ export function mount(canvas, video, update, fps, message) {
     ball = { x: 550, y: h / 2, vx: 0, vy: 0, angle: 0 };
   }
   function reset() {
+    people.reset();
     center();
     score = [0, 0];
     update(score);
@@ -222,18 +227,37 @@ export function mount(canvas, video, update, fps, message) {
           return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         },
         {
-          limit: session ? 1 : direct ? api.limit * 2 : api.limit,
+          limit: session ? 1 : direct ? 8 : api.limit,
           flicker: api.flicker,
           radius: session ? 0 : residual?.radius,
         },
       );
       const previous = players;
-      players = points.map((point) => {
+      const mapped = points.map((point) => {
         const [u, v] = project(point);
         const target = { x: u * 1100, y: v * h };
+        if (direct) return { ...target, target, source: point };
         const old = previous.find((p) => p.source?.id === point.id);
         return { ...(old || target), target, source: point };
       });
+      players = direct
+        ? people.update(mapped, t, api.limit).map((g) => {
+            const old = previous.find((p) => p.id === g.id);
+            const feet = g.feet.map((foot) => {
+              const prev = old?.feet.find(
+                (p) => p.source.id === foot.source.id,
+              );
+              return prev ? { ...foot, x: prev.x, y: prev.y } : foot;
+            });
+            return {
+              ...g,
+              feet,
+              target: { x: g.x, y: g.y },
+              x: old?.x ?? g.x,
+              y: old?.y ?? g.y,
+            };
+          })
+        : mapped;
       if (session) {
         const point = points[0];
         const result = session.capture(
@@ -252,7 +276,11 @@ export function mount(canvas, video, update, fps, message) {
       message(
         "Camera active · " +
           players.length +
-          " tracking points · " +
+          (direct
+            ? players.length === 1
+              ? " player · "
+              : " players · "
+            : " tracking points · ") +
           (direct ? (mode === "tape" ? "Pink tape" : "Shoes") : "Overhead") +
           (scanned ? " · Floor aligned" : "") +
           (!direct && residual ? " · 5-point active" : ""),
@@ -291,18 +319,38 @@ export function mount(canvas, video, update, fps, message) {
     players = next;
     message("Camera active · " + players.length + " tracking points");
   }
+  function advance(p, dt) {
+    let dx = p.target.x - p.x,
+      dy = p.target.y - p.y,
+      s = Math.min(
+        stream ? dt * 18 : 1,
+        (dt * 1900) / (Math.hypot(dx, dy) || 1),
+      );
+    p.x += dx * s;
+    p.y += dy * s;
+    p.vx = (dx * s) / dt;
+    p.vy = (dy * s) / dt;
+  }
   function step(dt) {
     const b = ball;
-    for (let p of players) {
-      let dx = p.target.x - p.x,
-        dy = p.target.y - p.y,
-        s = Math.min(
-          stream ? dt * 18 : 1,
-          (dt * 1900) / (Math.hypot(dx, dy) || 1),
-        );
-      p.x += dx * s;
-      p.y += dy * s;
-      if (paused || p.source?.stale) continue;
+    for (let player of players) {
+      advance(player, dt);
+      let p = player;
+      if (player.feet) {
+        // One visible marker and at most one contact per player. An empty
+        // gap between feet must not kick a ball that rolls through it.
+        let nearest = Infinity;
+        p = null;
+        for (const foot of player.feet) {
+          advance(foot, dt);
+          const d = Math.hypot(foot.x - b.x, foot.y - b.y);
+          if (d < nearest) {
+            nearest = d;
+            p = foot;
+          }
+        }
+      }
+      if (!p || paused || player.source?.stale) continue;
       let x = b.x - p.x,
         y = b.y - p.y,
         d = Math.hypot(x, y);
@@ -311,7 +359,7 @@ export function mount(canvas, video, update, fps, message) {
           ny = d ? y / d : 0;
         let speed = Math.min(
           1800,
-          Math.max(210, (((dx * nx + dy * ny) * s) / dt) * 1.22) * api.speed,
+          Math.max(210, (p.vx * nx + p.vy * ny) * 1.22) * api.speed,
         );
         let impulse = Math.max(0, speed - b.vx * nx - b.vy * ny);
         b.vx += nx * impulse;

@@ -263,7 +263,7 @@ export function cameraPreview(
   c.fillText(
     mode === "shoes" || mode === "tape"
       ? players.length
-        ? players.length + (players.length === 1 ? " shoe" : " shoes")
+        ? players.length + (players.length === 1 ? " player" : " players")
         : "Search"
       : mode === "head"
         ? players.length

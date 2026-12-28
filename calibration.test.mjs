@@ -54,7 +54,7 @@ try {
     await video.click({ position: { x: 2 + x * (w - 4), y: 2 + y * (h - 4) } });
   await click("Apply calibration");
   await page.evaluate(() => (window.shoes = true));
-  await page.getByText(/2 tracking points · Shoes/).waitFor();
+  await page.getByText(/1 player · Shoes/).waitFor();
   assert.equal(poseRequested, false);
   await page.waitForTimeout(400);
   assert.ok(
@@ -76,7 +76,7 @@ try {
     "Direct shoe contact should kick the ball",
   );
   await page.evaluate(() => (window.shoes = false));
-  await page.getByText(/0 tracking points · Shoes/).waitFor();
+  await page.getByText(/0 players · Shoes/).waitFor();
   await click("Reset");
   await click("Settings");
   await page.getByLabel("Tracking mode").selectOption("head");

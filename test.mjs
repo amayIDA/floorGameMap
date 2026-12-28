@@ -75,7 +75,7 @@ try {
   ])
     await p.locator("video").click({ position: { x, y } });
   await click("Apply calibration");
-  await p.getByText(/tracking points/).waitFor();
+  await p.getByText(/players? · Shoes/).waitFor();
   const inset = () =>
     p.locator("canvas").evaluate((canvas) => {
       const ctx = canvas.getContext("2d");

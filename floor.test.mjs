@@ -39,10 +39,10 @@ try {
     document.body.textContent.includes("Floor aligned"),
   );
   await p.waitForTimeout(500);
-  assert.match(await p.locator("body").textContent(), /0 tracking points/);
+  assert.match(await p.locator("body").textContent(), /0 players/);
   await p.evaluate(() => (window.person = true));
   await p.waitForFunction(() =>
-    document.body.textContent.includes("2 tracking points"),
+    document.body.textContent.includes("1 player · Shoes"),
   );
   await p.waitForTimeout(300);
   assert.ok(
@@ -60,7 +60,7 @@ try {
         if (data[i] > 160 && data[i + 1] > 210 && data[i + 2] < 145) lime++;
       return lime > 30;
     }),
-    "Both markers should be in the upper left despite 180 degree camera rotation",
+    "Single player marker should be in the upper left despite 180 degree camera rotation",
   );
   console.log("Automatic alignment, empty floor and brown shoes passed");
 } finally {

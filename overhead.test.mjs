@@ -144,3 +144,36 @@ for (const [tracker, tape] of [
   );
 }
 console.log("Eight independent shoe contacts passed");
+
+import { playerTracker } from "./engine/players.mjs";
+const person = (id, x, y) => ({
+  x,
+  y,
+  source: { id, x: x / 1100, y: y / 720 },
+});
+const groupedPlayers = playerTracker(),
+  solo = playerTracker();
+const eight = [100, 375, 650, 925].flatMap((x, i) => [
+  person(i * 2, x, 150),
+  person(i * 2 + 1, x + 70, 150),
+]);
+for (let i = 0; i < 20; i++) {
+  const players = groupedPlayers.update(eight, i * 33, 4);
+  if (i >= 10) {
+    assert.equal(players.length, 4);
+    assert.ok(players.every((p) => p.feet.length === 2));
+  }
+  assert.ok(solo.update(eight, i * 33, 1).length <= 1);
+}
+const one = playerTracker();
+for (let i = 0; i < 20; i++) {
+  const frame = [person(1, 430, 310), person(2, 545, 310), person(3, 900, 130)];
+  if (i === 7) frame.push(person(4, 980, 130));
+  const players = one.update(frame, i * 33, 4);
+  if (i >= 2) assert.equal(players.length, 1);
+}
+assert.equal(one.update([], 660, 4)[0].feet.length, 0);
+assert.equal(one.update([], 900, 4).length, 0);
+console.log(
+  "One marker per player, noise rejection, stale contacts and solo limit passed",
+);

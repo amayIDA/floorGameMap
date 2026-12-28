@@ -192,6 +192,15 @@ export default function Home() {
             const saved = JSON.parse(localStorage.getItem("floorplay.heights"));
             if (saved && valid(saved)) change(saved);
           } catch {}
+          try {
+            const count = Number(
+              localStorage.getItem("floorplay.maximumPlayers"),
+            );
+            if ([1, 2, 3, 4].includes(count)) {
+              setLimit(count);
+              game.current.trackingOptions(count, true);
+            }
+          } catch {}
           setReady(true);
         }
       })
@@ -445,11 +454,19 @@ export default function Home() {
                   value={limit}
                   onChange={(e) => {
                     setLimit(+e.target.value);
+                    try {
+                      localStorage.setItem(
+                        "floorplay.maximumPlayers",
+                        e.target.value,
+                      );
+                    } catch {}
                     game.current.trackingOptions(+e.target.value, flicker);
                   }}
                 >
                   {[1, 2, 3, 4].map((n) => (
-                    <option key={n}>{n}</option>
+                    <option key={n} value={n}>
+                      {n === 1 ? "1 · Solo" : n}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -469,9 +486,9 @@ export default function Home() {
                   {mode === "tape"
                     ? "Put bright pink tape on the top of each shoe near the toe."
                     : "Wear dark or brown shoes that contrast with the green LED floor."}{" "}
-                  Scan the empty floor. Each visible shoe can kick
-                  independently. Height and five-point settings apply only to
-                  head tracking.
+                  Each player gets one marker. Either foot can kick. Select 1 ·
+                  Solo to block extra players, or enter separately with both
+                  shoes visible for multiplayer.
                 </p>
               ) : (
                 <>
