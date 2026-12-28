@@ -263,7 +263,9 @@ export function cameraPreview(
   c.fillText(
     overhead
       ? players.length
-        ? "1 head"
+        ? players.length === 1
+          ? "1 head"
+          : players.length + " heads"
         : "Search"
       : poses.length + (poses.length === 1 ? " person" : " people"),
     20,

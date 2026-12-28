@@ -56,3 +56,45 @@ assert.ok(
   Math.abs(adjusted[0] - 0.6) < 1e-8 && Math.abs(adjusted[1] - 0.5) < 1e-8,
 );
 console.log("Height and five-point tests passed");
+
+const multi = overheadTracker();
+const four = [
+  [34, 32, 13],
+  [105, 38, 12],
+  [65, 95, 14],
+  [183, 74, 13],
+];
+let stable;
+for (let i = 0; i < 30; i++) {
+  const image = scene(four.map(([x, y, r]) => [x + i * 0.5, y, r]));
+  if (i % 4 === 2) image.fill(0, 230 * 4 * 17, 230 * 4 * 54);
+  if (i === 15) image.fill(255);
+  const tracks = multi.scan(image, w, h, i * 33, () => true, {
+    radius: 13 / w,
+  });
+  if (i === 1) stable = tracks.map((p) => p.id);
+  if (i > 0) {
+    assert.equal(tracks.length, 4);
+    assert.deepEqual(
+      tracks.map((p) => p.id),
+      stable,
+    );
+    assert.ok(tracks.every((p) => !p.stale));
+  }
+}
+assert.equal(multi.scan(scene([]), w, h, 1600).length, 0);
+const small = scene([[30, 40, 5]]);
+for (let t = 0; t < 160; t += 32)
+  assert.equal(
+    multi.scan(small, w, h, 1700 + t, () => true, { radius: 14 / w }).length,
+    0,
+  );
+console.log("Four-player tracking with simulated scan bands and flash passed");
+const joining = overheadTracker();
+const group = (n) => scene(four.slice(0, n));
+for (let i = 0; i < 10; i++) {
+  const found = joining.scan(group(i < 2 ? 1 : 2), w, h, 33 * i, () => true, {
+    flicker: false,
+  });
+  assert.equal(found.length, i === 0 ? 0 : i < 5 ? 1 : 2);
+}

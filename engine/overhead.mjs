@@ -1,20 +1,22 @@
 // Score compact dark crowns against their surroundings at several camera scales.
 // Work in camera pixels before projecting onto the floor.
-export function candidates(data, w, h, inside) {
+function brightness(data, w, h) {
   const gray = new Uint8Array(w * h);
   for (let i = 0; i < gray.length; i++) {
     const r = data[i * 4],
       g = data[i * 4 + 1],
       b = data[i * 4 + 2];
     // Keep the saturated green pitch separate from neutral hair in low light.
-    gray[i] = Math.min(255, Math.max(r, g, b) + Math.max(0, g - r - 15) * 2);
+    gray[i] = Math.min(
+      255,
+      Math.max(r, g, b) + Math.max(0, Math.min(g, b) - r - 10) * 3,
+    );
   }
+  return gray;
+}
+function candidates(gray, w, h, inside, minRadius) {
   const hits = [];
-  for (
-    let r = Math.max(3, Math.round(h * 0.022));
-    r <= h * 0.36;
-    r = Math.ceil(r * 1.22)
-  ) {
+  for (let r = minRadius; r <= h * 0.36; r = Math.ceil(r * 1.22)) {
     const stride = Math.max(2, Math.round(r * 0.22));
     const disk = [],
       ring = [];
@@ -52,7 +54,7 @@ export function candidates(data, w, h, inside) {
           if (delta > 35) bright++;
           contrast += Math.min(1, Math.max(0, delta / 100));
         }
-        if (bright < 10) continue;
+        if (bright < 12) continue;
         const score =
           (contrast / 24) *
           (0.6 + (0.4 * dark) / 24) *
@@ -65,79 +67,146 @@ export function candidates(data, w, h, inside) {
   return hits.sort((a, b) => b.score - a.score);
 }
 
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// Suppress overlapping responses before assigning a candidate to a player.
+function peaks(hits) {
+  const selected = [];
+  for (const hit of hits) {
+    if (selected.some((p) => distance(p, hit) < 1.55 * Math.max(hit.r, p.r)))
+      continue;
+    const near = hits.filter((p) => distance(hit, p) <= hit.r * 0.37);
+    let x = 0,
+      y = 0,
+      total = 0;
+    for (const p of near) {
+      const weight = p.score ** 5;
+      x += p.x * weight;
+      y += p.y * weight;
+      total += weight;
+    }
+    selected.push({ ...hit, x: x / total, y: y / total });
+    if (selected.length >= 12) break;
+  }
+  return selected;
+}
+
 export function overheadTracker() {
-  let last, pending;
+  let tracks = [],
+    previous,
+    older,
+    frameTime = -Infinity,
+    serial = 0;
+  function scan(
+    data,
+    w,
+    h,
+    t,
+    inside = () => true,
+    { limit = 4, flicker = true, radius = 0 } = {},
+  ) {
+    const current = brightness(data, w, h);
+    let gray = current;
+    // Median over three frames removes a one-frame rolling dark stripe or flash.
+    if (
+      flicker &&
+      older?.length === current.length &&
+      previous?.length === current.length &&
+      t - frameTime < 100
+    ) {
+      gray = new Uint8Array(current.length);
+      for (let i = 0; i < gray.length; i++) {
+        const a = older[i],
+          b = previous[i],
+          c = current[i];
+        gray[i] = a + b + c - Math.min(a, b, c) - Math.max(a, b, c);
+      }
+    }
+    older = t - frameTime < 100 ? previous : null;
+    previous = current;
+    frameTime = t;
+    const min = Math.max(4, Math.round(w * (radius ? radius * 0.76 : 0.03)));
+    const hits = peaks(
+      candidates(gray, w, h, inside, min).filter(
+        (p) => !radius || p.r < w * radius * 1.65,
+      ),
+    );
+    tracks = tracks.filter((p) => t - p.t <= 420);
+    const pairs = [];
+    for (const p of tracks)
+      for (const hit of hits) {
+        const dt = Math.min(t - p.t, 100);
+        const d = Math.hypot(p.x + p.vx * dt - hit.x, p.y + p.vy * dt - hit.y);
+        const size = Math.abs(Math.log(hit.r / p.r));
+        if (size > 0.52 || d > p.r * 0.85 + Math.min(h * 0.14, dt * h * 0.0014))
+          continue;
+        pairs.push({
+          p,
+          hit,
+          cost:
+            d / p.r + size - 0.5 * hit.score + (p.count < p.required ? 0.4 : 0),
+        });
+      }
+    const used = new Set(),
+      matched = new Set();
+    for (const { p, hit } of pairs.sort((a, b) => a.cost - b.cost)) {
+      if (used.has(hit) || matched.has(p)) continue;
+      used.add(hit);
+      matched.add(p);
+      const dt = Math.max(1, t - p.t);
+      const dx = hit.x - p.x,
+        dy = hit.y - p.y;
+      const moving = Math.hypot(dx, dy) > p.r * 0.12;
+      const gain = 1 - Math.exp(-dt / (moving ? 24 : 85));
+      p.vx = 0.45 * p.vx + (0.55 * dx * gain) / dt;
+      p.vy = 0.45 * p.vy + (0.55 * dy * gain) / dt;
+      if (Math.hypot(dx, dy) > p.r * 0.035) {
+        p.x += dx * gain;
+        p.y += dy * gain;
+      }
+      p.r += (hit.r - p.r) * 0.2;
+      p.t = t;
+      p.count++;
+    }
+    tracks = tracks.filter((p) => p.count >= p.required || matched.has(p));
+    // A transient arm or shoe near an existing player must not become a player.
+    const required = tracks.some((p) => p.count >= p.required) ? 4 : 2;
+    for (const hit of hits) {
+      if (tracks.length >= limit) break;
+      if (
+        used.has(hit) ||
+        tracks.some((p) => distance(p, hit) < 1.6 * Math.max(p.r, hit.r))
+      )
+        continue;
+      tracks.push({
+        ...hit,
+        id: ++serial,
+        vx: 0,
+        vy: 0,
+        t,
+        count: 1,
+        required,
+      });
+    }
+    return tracks
+      .filter((p) => p.count >= p.required)
+      .map((p) => ({
+        id: p.id,
+        x: p.x / w,
+        y: p.y / h,
+        r: p.r / w,
+        stale: t - p.t > 110,
+      }));
+  }
   return {
     reset() {
-      last = pending = null;
+      tracks = [];
+      previous = older = null;
+      frameTime = -Infinity;
     },
-    update(data, w, h, t, inside = () => true) {
-      const hits = candidates(data, w, h, inside);
-      if (last && t - last.t > 420) last = null;
-      if (!last) {
-        const best = hits[0];
-        if (!best) {
-          pending = null;
-          return null;
-        }
-        if (
-          !pending ||
-          Math.hypot(best.x - pending.x, best.y - pending.y) > best.r
-        ) {
-          pending = best;
-          return null;
-        }
-        last = { ...best, t };
-        pending = null;
-      } else {
-        let best,
-          rank = 0;
-        for (const hit of hits) {
-          const dist = Math.hypot(last.x - hit.x, last.y - hit.y);
-          const size = Math.abs(Math.log(hit.r / last.r));
-          if (
-            size > 0.55 ||
-            dist > last.r * 0.8 + Math.min(0.17, (t - last.t) * 0.0016) * h
-          )
-            continue;
-          const quality = hit.score / (1 + (dist / last.r) * 0.48 + size * 0.6);
-          if (quality > rank) {
-            rank = quality;
-            best = hit;
-          }
-        }
-        if (best) {
-          // Average nearby responses to remove grid quantization.
-          let x = 0,
-            y = 0,
-            total = 0;
-          for (const hit of hits) {
-            if (Math.hypot(hit.x - best.x, hit.y - best.y) > best.r * 0.35)
-              continue;
-            const weight = hit.score ** 5;
-            x += hit.x * weight;
-            y += hit.y * weight;
-            total += weight;
-          }
-          const dx = x / total - last.x,
-            dy = y / total - last.y;
-          const dist = Math.hypot(dx, dy);
-          const gain =
-            1 - Math.exp(-(t - last.t) / (dist > last.r * 0.15 ? 38 : 100));
-          if (dist > last.r * 0.035) {
-            last.x += dx * gain;
-            last.y += dy * gain;
-          }
-          last.r += (best.r - last.r) * 0.15;
-          last.t = t;
-        }
-      }
-      return {
-        x: last.x / w,
-        y: last.y / h,
-        r: last.r / w,
-        stale: t - last.t > 110,
-      };
+    scan,
+    update(data, w, h, t, inside) {
+      return scan(data, w, h, t, inside, { limit: 1 })[0] ?? null;
     },
   };
 }

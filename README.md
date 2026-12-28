@@ -17,7 +17,9 @@ The bottom-right live preview shows the tracked head during all five targets. Pr
 
 ### Camera and controls
 
-Settings → Tracking mode defaults to Overhead for one player. The green circle follows a compact dark head or cap that contrasts with its surroundings. It needs two consecutive observations to appear and holds the last position for up to 420 ms during brief occlusion. Amber means the position is stale and cannot kick. A similarly shaped dark object may attract the tracker. Keep clutter outside the calibrated area. This estimates player position, not individual kicks by each foot. Choose Feet or Body center for multiplayer when bodies are clearly visible.
+Overhead mode supports up to four separated dark heads or caps. Set Maximum players to the expected group size. Calibrate with one representative player. All players share their height correction and head size estimate. Players with very different heights can have different alignment errors. Overlapping heads may merge or switch identities. A similarly shaped dark object can attract the tracker. Amber indicates a stale position that cannot kick. Lost tracks expire after 420 ms.
+
+The LED flicker filter takes the median of three consecutive frames to suppress short flashes or moving bands. It adds about one camera frame of delay and cannot remove persistent patterns. To compare, keep the camera and scene fixed and switch the filter off and on. Check that no heads appear on an empty floor and that each player keeps a circle while walking to each edge. Press V to hide the preview during play if the camera sees the preview on the floor. If heads disappear beyond the image, test a higher or wider camera. Head projection cannot recover individual feet.
 
 Camera mode shows a bottom-right live preview, including in fullscreen. Cyan lines show detected poses. Green dots mark the points used for kicks inside the calibrated floor. Press V or toggle Show camera preview in Settings to hide the feed while keeping tracking active.
 

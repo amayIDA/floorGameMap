@@ -32,6 +32,8 @@ export default function Home() {
     [fps, setFPS] = useState(0),
     [preview, setPreview] = useState(true),
     [mode, setMode] = useState("head"),
+    [limit, setLimit] = useState(4),
+    [flicker, setFlicker] = useState(true),
     [settings, setSettings] = useState(defaults),
     [result, setResult] = useState(""),
     [ready, setReady] = useState(false);
@@ -325,7 +327,7 @@ export default function Home() {
             scores.
             <br />
             <br />
-            Overhead mode follows one dark-haired player. For up to four players
+            Overhead mode follows up to four distinct dark heads. For players
             with visible bodies, choose Feet or Body center in Settings. Use F
             for fullscreen, V to toggle the camera preview, Space to pause and R
             to reset. Escape exits fullscreen.
@@ -401,13 +403,42 @@ export default function Home() {
                 game.current.mode = e.target.value;
               }}
             >
-              <option value="head">Overhead · 1 head</option>
+              <option value="head">Overhead · up to 4</option>
               <option value="feet">Feet</option>
               <option value="body">Body center</option>
             </select>
           </label>
           {mode === "head" && (
             <div className="heightSettings">
+              <label>
+                Maximum players
+                <select
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(+e.target.value);
+                    game.current.trackingOptions(+e.target.value, flicker);
+                  }}
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                LED flicker filter
+                <input
+                  type="checkbox"
+                  checked={flicker}
+                  onChange={(e) => {
+                    setFlicker(e.target.checked);
+                    game.current.trackingOptions(limit, e.target.checked);
+                  }}
+                />
+              </label>
+              <p>
+                Calibrate with one player. The height and head size estimate
+                apply to everyone. Keep heads in view and separated.
+              </p>
               <label>
                 Height compensation
                 <input

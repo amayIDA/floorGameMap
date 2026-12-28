@@ -76,7 +76,8 @@ export class Session {
   points = [];
   samples = [];
   progress = 0;
-  capture(p, t) {
+  radii = [];
+  capture(p, t, radius) {
     const prev = this.points.at(-1);
     const start = this.samples[0];
     if (
@@ -91,10 +92,13 @@ export class Session {
       this.progress = 0;
       return;
     }
-    this.samples.push({ p, t });
+    this.samples.push({ p, t, radius });
     this.progress = Math.min(1, (t - this.samples[0].t) / 1500);
     if (this.progress < 1) return;
     this.points.push(mean(this.samples.map((s) => s.p)));
+    this.radii.push(
+      this.samples.reduce((sum, s) => sum + s.radius, 0) / this.samples.length,
+    );
     this.samples = [];
     this.progress = 0;
     if (this.points.length === 5) return fit(this.points);

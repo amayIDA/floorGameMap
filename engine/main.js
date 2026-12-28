@@ -83,6 +83,7 @@ export function mount(canvas, video, update, fps, message) {
     since = last,
     count = 0,
     lastVideo = -1,
+    lastFrameTime = 0,
     transform = ({ x, y }) => [x, y];
   const mouse = { x: 362, y: 300 };
   function resize() {
@@ -171,7 +172,16 @@ export function mount(canvas, video, update, fps, message) {
       players[0].target = mouse;
       return;
     }
-    if (video.readyState < 2 || lastVideo === video.currentTime) return;
+    if (video.readyState < 2 || lastVideo === video.currentTime) {
+      if (mode === "head" && t - lastFrameTime > 110) {
+        for (const player of players)
+          if (player.source) player.source.stale = true;
+        session?.capture(null, t);
+        if (t - lastFrameTime > 420) players = [];
+      }
+      return;
+    }
+    lastFrameTime = t;
     lastVideo = video.currentTime;
     if (mode === "head") {
       const w = 230,
@@ -181,7 +191,7 @@ export function mount(canvas, video, update, fps, message) {
         sample.height = height;
       }
       pixels.drawImage(video, 0, 0, w, height);
-      const point = head.update(
+      const points = head.scan(
         pixels.getImageData(0, 0, w, height).data,
         w,
         height,
@@ -191,19 +201,31 @@ export function mount(canvas, video, update, fps, message) {
           const [u, v] = projectHead(p);
           return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         },
+        {
+          limit: session ? 1 : api.limit,
+          flicker: api.flicker,
+          radius: session ? 0 : residual?.radius,
+        },
       );
-      if (point) {
+      const previous = players;
+      players = points.map((point) => {
         const [u, v] = projectHead(point);
         const target = { x: u * 1100, y: v * h };
-        players = [{ ...(players[0] || target), target, source: point }];
-      } else players = [];
+        const old = previous.find((p) => p.source?.id === point.id);
+        return { ...(old || target), target, source: point };
+      });
       if (session) {
+        const point = points[0];
         const result = session.capture(
           point && !point.stale ? projectHead(point) : null,
           t,
+          point?.r,
         );
         if (result !== undefined) {
-          if (result) residual = result;
+          if (result) {
+            result.radius = session.radii.sort((a, b) => a - b)[2];
+            residual = result;
+          }
           finish(result ? "Applied" : "Inconsistent samples. Please retry.");
         }
       }
@@ -341,6 +363,13 @@ export function mount(canvas, video, update, fps, message) {
     frame = requestAnimationFrame(tick);
   }
   const api = {
+    flicker: true,
+    limit: 4,
+    trackingOptions(limit, flicker) {
+      api.limit = limit;
+      api.flicker = flicker;
+      clearTracking();
+    },
     get calibrating() {
       return !!session;
     },
