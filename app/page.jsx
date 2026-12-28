@@ -67,6 +67,33 @@ export default function Home() {
         open("Settings");
       });
   }
+  async function scanFloor() {
+    dialog.current.close();
+    try {
+      await canvas.current.requestFullscreen();
+      if (
+        !game.current.scanFloor((outcome) => {
+          if (outcome === "Aligned") {
+            mark([]);
+            setPreview(false);
+            return;
+          }
+          if (document.fullscreenElement === canvas.current)
+            document.exitFullscreen();
+          open("Calibrate camera");
+          setResult(outcome);
+        })
+      )
+        throw new Error();
+    } catch {
+      if (document.fullscreenElement === canvas.current)
+        document.exitFullscreen();
+      open("Calibrate camera");
+      setResult(
+        "Unable to start. Check camera access and fullscreen permissions.",
+      );
+    }
+  }
   function open(p) {
     if (p === "Calibrate camera") setResult("");
     show(p);
@@ -327,10 +354,10 @@ export default function Home() {
             scores.
             <br />
             <br />
-            Direct shoes follows visible dark shoes against the green pitch. Use
-            the four floor corners to align kicks. Use F for fullscreen, V to
-            toggle the camera preview, Space to pause and R to reset. Escape
-            exits fullscreen.
+            Direct shoes follows visible shoes against the green pitch. Use Scan
+            empty floor to align kicks. Use F for fullscreen, V to toggle the
+            camera preview, Space to pause and R to reset. Escape exits
+            fullscreen.
           </p>
         )}
         {(panel === "Settings" || panel === "Calibrate camera") && (
@@ -441,8 +468,8 @@ export default function Home() {
                 <p>
                   {mode === "tape"
                     ? "Put bright pink tape on the top of each shoe near the toe."
-                    : "Wear dark shoes that contrast with the green LED floor."}{" "}
-                  Apply the four floor corners. Each visible shoe can kick
+                    : "Wear dark or brown shoes that contrast with the green LED floor."}{" "}
+                  Scan the empty floor. Each visible shoe can kick
                   independently. Height and five-point settings apply only to
                   head tracking.
                 </p>
@@ -527,6 +554,20 @@ export default function Home() {
           )}
         </div>
         <div hidden={panel !== "Calibrate camera" || connecting}>
+          <div className="floorSetup">
+            <h3>Automatic floor alignment</h3>
+            <p>
+              Move this window onto the LED display and clear the floor. Keep it
+              empty through all five pink targets and the pitch scan. Play
+              starts fullscreen. Press V to check the camera.
+            </p>
+            <button className="full" onClick={scanFloor}>
+              <ScanLine />
+              Scan empty floor
+            </button>
+            {result && <p role="status">{result}</p>}
+          </div>
+          <h3>Manual alignment</h3>
           <p>
             Click the floor corners in display order. Start at the top left,
             then top right, bottom right and bottom left. {points.length}/4

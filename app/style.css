@@ -312,3 +312,7 @@ dialog {
 .heightSettings [role="alert"] {
   color: #ffb778;
 }
+.floorSetup{padding:16px;background:#19291f;border:1px solid #395636;border-radius:12px}
+.floorSetup h3{margin:0}
+.floorSetup p{margin:9px 0 14px}
+.floorSetup p[role=status]{color:#ffd899;margin-bottom:0}

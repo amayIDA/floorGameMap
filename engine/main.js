@@ -2,6 +2,7 @@ import { pitch, draw, cameraPreview } from "./render.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { overheadTracker } from "./overhead.mjs";
 import { shoeTracker, tapeTracker } from "./shoes.mjs";
+import { FloorSetup } from "./floor.mjs";
 import {
   defaults,
   valid,
@@ -49,7 +50,8 @@ export function mount(canvas, video, update, fps, message) {
   let heights = defaults,
     residual = null,
     session = null,
-    floorReady = false;
+    floorReady = false,
+    scanned = false;
   function projectHead(p) {
     const base = compensate(transform(p), heights);
     return residual && !session ? residual(base) : base;
@@ -127,6 +129,8 @@ export function mount(canvas, video, update, fps, message) {
   function stop() {
     if (session) finish("Cancelled");
     floorReady = false;
+    scanned = false;
+    trackers.shoes.setFloor(null);
     residual = null;
     version++;
     stream?.getTracks().forEach((t) => t.stop());
@@ -213,6 +217,8 @@ export function mount(canvas, video, update, fps, message) {
         (p) => {
           if (session) return true;
           const [u, v] = project(p);
+          if (direct && mode === "shoes" && scanned)
+            return u > 0.055 && u < 0.945 && v > 0.075 && v < 0.925;
           return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         },
         {
@@ -248,6 +254,7 @@ export function mount(canvas, video, update, fps, message) {
           players.length +
           " tracking points · " +
           (direct ? (mode === "tape" ? "Pink tape" : "Shoes") : "Overhead") +
+          (scanned ? " · Floor aligned" : "") +
           (!direct && residual ? " · 5-point active" : ""),
       );
       return;
@@ -337,6 +344,22 @@ export function mount(canvas, video, update, fps, message) {
   function tick(t) {
     let elapsed = Math.min(0.06, (t - last) / 1000);
     last = t;
+    if (session instanceof FloorSetup) {
+      session.draw(c, h, bg);
+      const result = session.read(t, video, pixels, projection);
+      if (typeof result === "string") finish(result);
+      else if (result) {
+        transform = result.map;
+        floorReady = true;
+        scanned = true;
+        residual = null;
+        trackers.shoes.setFloor(result.reference);
+        center();
+        finish("Aligned");
+      }
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     try {
       track(t);
     } catch {
@@ -356,7 +379,12 @@ export function mount(canvas, video, update, fps, message) {
       elapsed -= d;
     }
     c.drawImage(bg, 0, 0, 1100, h);
-    draw(c, ball, api.markers ? players : [], !stream);
+    draw(
+      c,
+      ball,
+      api.markers ? players.filter((p) => !p.source?.stale) : [],
+      !stream,
+    );
     if (paused) {
       c.fillStyle = "#061519aa";
       c.fillRect(0, 0, 1100, h);
@@ -394,6 +422,13 @@ export function mount(canvas, video, update, fps, message) {
     get floorReady() {
       return floorReady;
     },
+    scanFloor(done) {
+      if (!stream || session) return false;
+      clearTracking();
+      session = new FloorSetup();
+      session.done = done;
+      return true;
+    },
     configure(settings) {
       if (!valid(settings)) return;
       heights = settings;
@@ -430,6 +465,8 @@ export function mount(canvas, video, update, fps, message) {
       let f = projection(points);
       if (!f) return false;
       transform = f;
+      scanned = false;
+      trackers.shoes.setFloor(null);
       floorReady = true;
       residual = null;
       clearTracking();

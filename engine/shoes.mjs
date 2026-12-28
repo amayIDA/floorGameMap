@@ -2,13 +2,35 @@ import { motionTracker } from "./overhead.mjs";
 
 // Classify the LED floor separately so a dark shirt or hair against skin
 // cannot pass the test for a shoe protruding onto the pitch.
-function classify(data, w, h) {
+function classify(data, w, h, reference) {
   const mask = new Uint8Array(w * h);
   for (let i = 0; i < mask.length; i++) {
     const r = data[4 * i],
       g = data[4 * i + 1],
       b = data[4 * i + 2];
-    if (g > r + 17 && b > r + 9 && g > 42) mask[i] = 2;
+    if (reference?.length === data.length) {
+      const j = i * 4;
+      // Compare against the same floor pixel, including seams and dim edges.
+      if (
+        reference[j + 1] < reference[j] + 25 ||
+        reference[j + 2] < reference[j] + 18 ||
+        reference[j + 1] < 65
+      ) {
+        mask[i] = 0;
+        continue;
+      }
+      const greenDrop = reference[j + 1] - g,
+        redGain = r - reference[j];
+      if (
+        (greenDrop < 30 && redGain < 35) ||
+        (greenDrop + redGain < 40 && greenDrop < 60)
+      ) {
+        mask[i] = 2;
+        continue;
+      }
+    }
+    if (r > 48 && r < 195 && r > g - 20 && r - b > 13 && g > b + 4) mask[i] = 3;
+    else if (g > r + 17 && b > r + 9 && g > 42) mask[i] = 2;
     else if (Math.max(r, g, b) < 99) mask[i] = 1;
   }
   return mask;
@@ -106,18 +128,49 @@ function shoes(mask, w, h, inside, patterns) {
   return best;
 }
 export function shoeTracker() {
-  let width, patterns;
-  return motionTracker(
-    classify,
+  let width, patterns, reference;
+  const tracker = motionTracker(
+    (data, w, h) => classify(data, w, h, reference),
     (mask, w, h, inside) => {
       if (width !== w) {
         width = w;
         patterns = templates(w);
       }
-      return shoes(mask, w, h, inside, patterns);
+      // Warm-colored toe patches can be much brighter than dark trousers.
+      const toes = patches(
+        mask.map((v) => Number(v === 3)),
+        w,
+        h,
+        inside,
+        true,
+      ).filter(({ x, y }) => {
+        // A toe needs some visible floor around it. Ignore isolated
+        // warm highlights inside a shirt or other large silhouette.
+        let floor = 0;
+        for (let i = 0; i < 16; i++) {
+          const a = (i * Math.PI) / 8;
+          const u = Math.round(x + Math.cos(a) * w * 0.028),
+            v = Math.round(y + Math.sin(a) * w * 0.028);
+          if (u >= 0 && u < w && v >= 0 && v < h && mask[v * w + u] === 2)
+            floor++;
+        }
+        return floor >= 5;
+      });
+      return [
+        ...toes,
+        ...shoes(mask, w, h, inside, patterns).filter(
+          (p) =>
+            !toes.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < w * 0.065),
+        ),
+      ];
     },
     true,
   );
+  tracker.setFloor = (data) => {
+    reference = data;
+    tracker.reset();
+  };
+  return tracker;
 }
 
 // High-contrast toe markers for mixed shoe colors. Find each connected
@@ -132,7 +185,7 @@ function pink(data, w, h) {
   }
   return mask;
 }
-function patches(mask, w, h, inside) {
+function patches(mask, w, h, inside, shoe = false) {
   const seen = mask.slice(),
     queue = new Int32Array(mask.length),
     hits = [];
@@ -161,9 +214,20 @@ function patches(mask, w, h, inside) {
         }
       }
     }
-    if (size < Math.max(5, w * w * 0.00008) || size > w * w * 0.005) continue;
+    if (
+      size < Math.max(5, w * w * (shoe ? 0.00014 : 0.00008)) ||
+      size > w * w * (shoe ? 0.003 : 0.005)
+    )
+      continue;
     const x = sx / size,
       y = sy / size;
+    if (shoe) {
+      let spread = 0;
+      for (let j = 0; j < size; j++)
+        spread +=
+          ((queue[j] % w) - x) ** 2 + (Math.floor(queue[j] / w) - y) ** 2;
+      if (spread / size > size * 0.55) continue;
+    }
     if (inside({ x: x / w, y: y / h }))
       hits.push({ x, y, r: w * 0.022, score: Math.min(1, size / 50) });
   }
