@@ -190,9 +190,19 @@ const bones = [
   [28, 32],
 ];
 
-export function cameraPreview(c, video, poses, players, h, overhead) {
+export function cameraPreview(
+  c,
+  video,
+  poses,
+  players,
+  h,
+  overhead,
+  calibrating = false,
+) {
   const ratio = video.videoWidth / video.videoHeight;
-  const w = Math.min(208, h * 0.25 * ratio);
+  const w = calibrating
+    ? Math.min(300, h * 0.38 * ratio)
+    : Math.min(208, h * 0.25 * ratio);
   const height = w / ratio;
   c.save();
   c.translate(1100 - w - 14, h - height - 14);
@@ -232,10 +242,14 @@ export function cameraPreview(c, video, poses, players, h, overhead) {
       c.stroke();
     }
     circle(c, source.x * w, source.y * height, 4);
-    c.fillStyle = "#c0fa60";
+    c.fillStyle = source.stale ? "#ffba59" : "#c0fa60";
     c.fill();
     c.strokeStyle = "#102000";
     c.stroke();
+  }
+  if (calibrating) {
+    c.restore();
+    return;
   }
   c.fillStyle = "#070d11db";
   c.beginPath();

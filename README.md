@@ -8,6 +8,8 @@ Run npm test with the server on port 3000 and Chrome installed. This uses a synt
 
 ### Height and player calibration
 
+The bottom-right live preview shows the tracked head during all five targets. Press V to show or hide it. Check that the green circle follows your head. Amber means tracking has gone stale. Only fresh, steady samples advance the capture percentage.
+
 1. Apply the four camera corners first. In Settings choose Overhead. Enter the measured height of the lens above the LED surface and the standing player's height in cm. Defaults are 260 and 170. The player must be shorter than the mounting height.
 2. Enter the position directly under the lens as percentages of the floor width from the left and height from the top. Keep both at 50 for a centered mount. Valid measurements and the height toggle save in this browser. Height correction works independently of the five targets.
 3. On the LED display, choose Start 5-point calibration. Start in the upper left and stand upright on each target for 1.5 seconds until it advances. Escape cancels. Each target must be visible to the player and the camera must see their head. A higher or wider camera may be needed if coverage is insufficient.

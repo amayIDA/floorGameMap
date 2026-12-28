@@ -100,7 +100,7 @@ export class Session {
     if (this.points.length === 5) return fit(this.points);
   }
 }
-export function renderSession(c, h, session) {
+export function renderSession(c, h, session, source, ready) {
   const i = session.points.length,
     [x, y] = targets[i];
   c.save();
@@ -115,7 +115,21 @@ export function renderSession(c, h, session) {
     h * 0.13,
   );
   c.font = "17px Arial";
-  c.fillText("Wait for the next target    ·    Esc to cancel", 550, h * 0.91);
+  const recording =
+    ready && source && !source.stale && session.samples.length > 0;
+  const status = !ready
+    ? "Waiting for camera"
+    : !source
+      ? "Searching for your head"
+      : source.stale
+        ? "Tracking lost · Capture paused"
+        : recording
+          ? "Hold still · Capturing " + Math.floor(session.progress * 100) + "%"
+          : "Head detected · Move to target " + (i + 1);
+  c.fillStyle = recording ? "#c0fa60" : "#ffce89";
+  c.fillText(status, 550, h * 0.13 + 29);
+  c.fillStyle = "white";
+  c.fillText("V  Camera preview    ·    Esc  Cancel", 550, h * 0.91);
   c.translate(x * 1100, y * h);
   c.beginPath();
   c.arc(0, 0, 36, 0, 2 * Math.PI);

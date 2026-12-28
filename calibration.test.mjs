@@ -47,11 +47,36 @@ try {
   await page.getByLabel("Player height (cm)").fill("180");
   await click("Start 5-point calibration");
   await page.waitForFunction(() => !!document.fullscreenElement);
+  const previewVisible = (visible) =>
+    page.waitForFunction((expected) => {
+      const canvas = document.fullscreenElement;
+      const red = canvas
+        .getContext("2d")
+        .getImageData(canvas.width - 80, canvas.height - 80, 1, 1).data[0];
+      return red > 200 === expected;
+    }, visible);
+  await previewVisible(true);
+  await page.keyboard.press("v");
+  await previewVisible(false);
+  await page.keyboard.press("v");
+  await previewVisible(true);
   for (const [x, y] of targets) {
     await page.evaluate(
       (pt) => (window.head = pt),
       [0.5 + 3 * (x - 0.5), 0.5 + 3 * (y - 0.5)],
     );
+    if (x === targets[0][0] && y === targets[0][1]) {
+      await page.waitForFunction(() => {
+        const canvas = document.fullscreenElement;
+        const data = canvas
+          .getContext("2d")
+          .getImageData(canvas.width - 360, canvas.height - 230, 340, 210).data;
+        for (let i = 0; i < data.length; i += 4)
+          if (data[i] === 192 && data[i + 1] === 250 && data[i + 2] === 96)
+            return true;
+        return false;
+      });
+    }
     await page.waitForTimeout(2350);
   }
   await page.getByText(/5-point active/).waitFor();

@@ -170,7 +170,7 @@ export default function Home() {
     function key(e) {
       if (
         !game.current ||
-        game.current.calibrating ||
+        (game.current.calibrating && e.code !== "KeyV") ||
         dialog.current.open ||
         e.repeat ||
         e.target.matches("input,select")

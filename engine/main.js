@@ -307,7 +307,9 @@ export function mount(canvas, video, update, fps, message) {
       message("Tracking interrupted. Switch to Simulation and reconnect.");
     }
     if (session) {
-      renderSession(c, h, session);
+      renderSession(c, h, session, players[0]?.source, video.readyState >= 2);
+      if (api.preview && video.readyState >= 2)
+        cameraPreview(c, video, [], players, h, true, true);
       frame = requestAnimationFrame(tick);
       return;
     }
