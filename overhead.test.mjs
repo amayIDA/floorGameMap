@@ -23,3 +23,36 @@ assert.equal(frame(280).stale, true);
 assert.equal(frame(320, player).stale, false);
 assert.equal(frame(800), null);
 console.log("Overhead tracker passed");
+
+import {
+  defaults,
+  valid,
+  compensate,
+  fit,
+  targets,
+  Session,
+} from "./engine/calibration.mjs";
+assert.equal(valid({ ...defaults, camera: 170 }), false);
+assert.deepEqual(compensate([1, 0], { ...defaults, enabled: false }), [1, 0]);
+const base = compensate([1.5, 0.5], defaults);
+assert.ok(Math.abs(base[0] - (0.5 + 90 / 260)) < 1e-8);
+assert.deepEqual(
+  compensate([0.25, 0.75], { ...defaults, x: 25, y: 75 }),
+  [0.25, 0.75],
+);
+assert.equal(fit(targets.map(() => [0.5, 0.5])), null);
+assert.equal(fit([...targets.slice(0, 4), [0.2, 0.7]]), null);
+const session = new Session();
+let result;
+for (const [i, [x, y]] of targets.entries()) {
+  for (let j = 0; j <= 15; j++)
+    result = session.capture(
+      [x * 1.1 - 0.03, y * 0.92 + 0.02],
+      i * 2000 + j * 100,
+    );
+}
+const adjusted = result([0.63, 0.48]);
+assert.ok(
+  Math.abs(adjusted[0] - 0.6) < 1e-8 && Math.abs(adjusted[1] - 0.5) < 1e-8,
+);
+console.log("Height and five-point tests passed");

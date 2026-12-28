@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, useEffect } from "react";
+import { defaults, valid } from "../engine/calibration.mjs";
 import {
   MousePointer2,
   Video,
@@ -30,8 +31,42 @@ export default function Home() {
     [panel, show] = useState(""),
     [fps, setFPS] = useState(0),
     [preview, setPreview] = useState(true),
+    [mode, setMode] = useState("head"),
+    [settings, setSettings] = useState(defaults),
+    [result, setResult] = useState(""),
     [ready, setReady] = useState(false);
+  function change(next) {
+    setSettings(next);
+    if (valid(next)) {
+      setResult("");
+      game.current?.configure(next);
+      try {
+        localStorage.setItem("floorplay.heights", JSON.stringify(next));
+      } catch {}
+    }
+  }
+  function calibrate() {
+    dialog.current.close();
+    canvas.current
+      .requestFullscreen()
+      .then(() => {
+        if (
+          !game.current.begin((outcome) => {
+            setResult(outcome);
+            if (document.fullscreenElement === canvas.current)
+              document.exitFullscreen();
+            if (outcome !== "Applied") open("Settings");
+          })
+        )
+          document.exitFullscreen();
+      })
+      .catch(() => {
+        setResult("Fullscreen unavailable. Allow fullscreen and retry.");
+        open("Settings");
+      });
+  }
   function open(p) {
+    if (p === "Calibrate camera") setResult("");
     show(p);
     if (!dialog.current.open) dialog.current.showModal();
   }
@@ -124,6 +159,10 @@ export default function Home() {
             setFPS,
             message,
           );
+          try {
+            const saved = JSON.parse(localStorage.getItem("floorplay.heights"));
+            if (saved && valid(saved)) change(saved);
+          } catch {}
           setReady(true);
         }
       })
@@ -131,6 +170,7 @@ export default function Home() {
     function key(e) {
       if (
         !game.current ||
+        game.current.calibrating ||
         dialog.current.open ||
         e.repeat ||
         e.target.matches("input,select")
@@ -355,13 +395,85 @@ export default function Home() {
             <select
               disabled={!ready}
               style={{ maxWidth: "60%" }}
-              onChange={(e) => (game.current.mode = e.target.value)}
+              value={mode}
+              onChange={(e) => {
+                setMode(e.target.value);
+                game.current.mode = e.target.value;
+              }}
             >
               <option value="head">Overhead · 1 head</option>
               <option value="feet">Feet</option>
               <option value="body">Body center</option>
             </select>
           </label>
+          {mode === "head" && (
+            <div className="heightSettings">
+              <label>
+                Height compensation
+                <input
+                  type="checkbox"
+                  checked={settings.enabled}
+                  onChange={(e) =>
+                    change({ ...settings, enabled: e.target.checked })
+                  }
+                />
+              </label>
+              {Object.entries({
+                camera: "Camera height (cm)",
+                player: "Player height (cm)",
+                x: "Camera position X (%)",
+                y: "Camera position Y (%)",
+              }).map(([key, title]) => (
+                <label key={key}>
+                  {title}
+                  <input
+                    type="number"
+                    step="any"
+                    value={settings[key]}
+                    onChange={(e) =>
+                      change({
+                        ...settings,
+                        [key]:
+                          e.target.value === "" ? "" : Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+              {!valid(settings) && (
+                <p role="alert">
+                  Fill every field. Camera height must exceed player height and
+                  both must be positive. The last valid settings remain active.
+                </p>
+              )}
+              <p>
+                Measure to the lens and the top of the head. X and Y mark the
+                floor point directly below the lens, measured from the left and
+                top. A centered camera is 50%, 50%.
+              </p>
+              <h3>5-point player calibration</h3>
+              <p>
+                {!camera || !game.current?.floorReady
+                  ? "Select Camera and apply the four floor corners first."
+                  : "Use the LED display. Stand on each numbered target for 1.5 seconds. Escape cancels. Changing measurements or floor corners clears the fit."}
+              </p>
+              {result && result !== "Applied" && <p role="status">{result}</p>}
+              <button
+                className="full"
+                disabled={
+                  !valid(settings) || !camera || !game.current?.floorReady
+                }
+                onClick={calibrate}
+              >
+                Start 5-point calibration
+              </button>
+              {game.current?.calibrated && (
+                <button onClick={() => change({ ...settings })}>
+                  Clear 5-point calibration
+                </button>
+              )}
+            </div>
+          )}
         </div>
         <div hidden={panel !== "Calibrate camera" || connecting}>
           <p>

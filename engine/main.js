@@ -1,6 +1,13 @@
 import { pitch, draw, cameraPreview } from "./render.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { overheadTracker } from "./overhead.mjs";
+import {
+  defaults,
+  valid,
+  compensate,
+  Session,
+  renderSession,
+} from "./calibration.mjs";
 function projection(points) {
   const a = points.flatMap(([x, y], i) => {
     let u = +(i === 1 || i === 2),
@@ -36,6 +43,24 @@ export function mount(canvas, video, update, fps, message) {
   const sample = document.createElement("canvas");
   const pixels = sample.getContext("2d", { willReadFrequently: true });
   let mode = "head";
+  let heights = defaults,
+    residual = null,
+    session = null,
+    floorReady = false;
+  function projectHead(p) {
+    const base = compensate(transform(p), heights);
+    return residual && !session ? residual(base) : base;
+  }
+  function fullscreenChange() {
+    if (session && document.fullscreenElement !== canvas) finish("Cancelled");
+  }
+  function finish(result) {
+    const done = session.done;
+    session = null;
+    clearTracking();
+    done(result);
+  }
+  document.addEventListener("fullscreenchange", fullscreenChange);
   function clearTracking() {
     head.reset();
     poses = [];
@@ -69,7 +94,7 @@ export function mount(canvas, video, update, fps, message) {
     ctx.scale(scale, scale);
     pitch(ctx, h);
     c.scale(scale, scale);
-    if (ball) ball.y = h / 2;
+    if (ball && !session) ball.y = h / 2;
     mouse.y = h * 0.59;
   }
   function center() {
@@ -96,6 +121,9 @@ export function mount(canvas, video, update, fps, message) {
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerdown", move);
   function stop() {
+    if (session) finish("Cancelled");
+    floorReady = false;
+    residual = null;
     version++;
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -159,17 +187,31 @@ export function mount(canvas, video, update, fps, message) {
         height,
         t,
         (p) => {
-          const [u, v] = transform(p);
+          if (session) return true;
+          const [u, v] = projectHead(p);
           return u >= 0 && u <= 1 && v >= 0 && v <= 1;
         },
       );
       if (point) {
-        const [u, v] = transform(point);
+        const [u, v] = projectHead(point);
         const target = { x: u * 1100, y: v * h };
         players = [{ ...(players[0] || target), target, source: point }];
       } else players = [];
+      if (session) {
+        const result = session.capture(
+          point && !point.stale ? projectHead(point) : null,
+          t,
+        );
+        if (result !== undefined) {
+          if (result) residual = result;
+          finish(result ? "Applied" : "Inconsistent samples. Please retry.");
+        }
+      }
       message(
-        "Camera active · " + players.length + " tracking points · Overhead",
+        "Camera active · " +
+          players.length +
+          " tracking points · Overhead" +
+          (residual ? " · 5-point active" : ""),
       );
       return;
     }
@@ -264,6 +306,11 @@ export function mount(canvas, video, update, fps, message) {
       stop();
       message("Tracking interrupted. Switch to Simulation and reconnect.");
     }
+    if (session) {
+      renderSession(c, h, session);
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     while (elapsed > 0) {
       let d = Math.min(0.006, elapsed);
       step(d);
@@ -292,6 +339,28 @@ export function mount(canvas, video, update, fps, message) {
     frame = requestAnimationFrame(tick);
   }
   const api = {
+    get calibrating() {
+      return !!session;
+    },
+    get calibrated() {
+      return !!residual;
+    },
+    get floorReady() {
+      return floorReady;
+    },
+    configure(settings) {
+      if (!valid(settings)) return;
+      heights = settings;
+      residual = null;
+      clearTracking();
+    },
+    begin(done) {
+      if (!floorReady || mode !== "head" || !stream || session) return false;
+      clearTracking();
+      session = new Session();
+      session.done = done;
+      return true;
+    },
     set mode(value) {
       mode = value;
       clearTracking();
@@ -307,10 +376,13 @@ export function mount(canvas, video, update, fps, message) {
       let f = projection(points);
       if (!f) return false;
       transform = f;
+      floorReady = true;
+      residual = null;
       clearTracking();
       return true;
     },
     destroy() {
+      document.removeEventListener("fullscreenchange", fullscreenChange);
       stop();
       model?.close();
       observer.disconnect();

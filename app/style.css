@@ -282,3 +282,33 @@ dialog footer {
     font-size: 31px;
   }
 }
+
+dialog {
+  overflow-y: auto;
+  max-height: 90dvh;
+}
+.heightSettings {
+  border-top: 1px solid var(--line);
+}
+.heightSettings label {
+  margin: 12px 0;
+}
+.heightSettings input[type="number"] {
+  width: 100px;
+  color: inherit;
+  background: #101418;
+  border: 1px solid #414850;
+  padding: 8px;
+  border-radius: 7px;
+  font: inherit;
+}
+.heightSettings p {
+  font-size: 13px;
+  margin: 10px 0 16px;
+}
+.heightSettings button {
+  margin-top: 10px;
+}
+.heightSettings [role="alert"] {
+  color: #ffb778;
+}
