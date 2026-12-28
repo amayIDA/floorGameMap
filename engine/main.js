@@ -93,19 +93,25 @@ export function mount(canvas, video, update, fps, message) {
     players = [];
     lastVideo = -1;
   }
-  async function start() {
+  async function start(deviceId) {
     stop();
     const id = version;
     const s = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: {
+        ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
     });
     if (id !== version) {
       s.getTracks().forEach((t) => t.stop());
       return false;
     }
     stream = s;
+    transform = ({ x, y }) => [x, y];
     video.srcObject = s;
     await video.play();
+    if (id !== version) return false;
     if (!model) {
       const files = await FilesetResolver.forVisionTasks("/wasm");
       const detector = await PoseLandmarker.createFromOptions(files, {

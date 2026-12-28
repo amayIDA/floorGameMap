@@ -9,7 +9,7 @@ Run npm test with the server on port 3000 and Chrome installed. This uses a synt
 Camera mode shows a bottom-right live preview, including in fullscreen. Cyan lines show detected poses. Green dots mark the points used for kicks inside the calibrated floor. Press V or toggle Show camera preview in Settings to hide the feed while keeping tracking active.
 
 1. Connect the LED controller as a second display. Move the browser window onto that display. Use a landscape output.
-2. Mount the default webcam so all four corners are visible. Select Camera and allow access. Use localhost or HTTPS.
+2. Select Camera and allow access. Choose the overhead webcam under Camera source in calibration or Settings. Switching cameras restarts calibration. Camera names may only appear after permission is granted. Use localhost or HTTPS.
 3. In the preview select the physical corners corresponding to the display's top left, top right, bottom right and bottom left, even if the preview is rotated. Apply calibration. Repeat after reloading or moving the camera.
 4. Press F. Walk around the edges and check marker alignment. Try Body center in Settings if feet disappear. Hide markers once tested. Space pauses, R resets and Escape leaves fullscreen.
 5. Test with the actual lighting and floor graphics. MediaPipe Pose Landmarker Lite estimates up to four poses locally. Direct overhead views can hide limbs or prevent pose detection entirely. Floor calibration maps a plane and cannot correct for body height. The FPS indicator measures rendering.

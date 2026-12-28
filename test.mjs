@@ -14,6 +14,25 @@ try {
     if (m.type() === "error") console.log(m.text());
   });
   p.setDefaultTimeout(7000);
+  await p.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (!media) return;
+    const capture = media.getUserMedia.bind(media);
+    media.enumerateDevices = async () =>
+      ["Front", "Overhead"].map((label) => ({
+        kind: "videoinput",
+        deviceId: label,
+        label,
+      }));
+    media.getUserMedia = async ({ video }) => {
+      const { deviceId, ...options } = video;
+      window.selectedCamera = deviceId?.exact;
+      window.previousTrack = window.currentTrack;
+      const stream = await capture({ video: options });
+      window.currentTrack = stream.getVideoTracks()[0];
+      return stream;
+    };
+  });
   await p.goto("http://127.0.0.1:3000");
   await p.getByText("System online").waitFor();
   await p.waitForTimeout(1100);
@@ -35,6 +54,19 @@ try {
   await click("Resume");
   await click("Camera");
   await p.locator("video").waitFor();
+  const source = p.getByLabel("Camera source");
+  await source.selectOption("Front");
+  await p.locator("video").waitFor();
+  assert.equal(await p.evaluate(() => window.selectedCamera), "Front");
+  await p.locator("video").click({ position: { x: 5, y: 5 } });
+  await source.selectOption("Overhead");
+  await p.locator("video").waitFor();
+  await p.getByText(/0\/4/).waitFor();
+  assert.equal(await p.evaluate(() => window.selectedCamera), "Overhead");
+  assert.equal(
+    await p.evaluate(() => window.previousTrack.readyState),
+    "ended",
+  );
   for (let [x, y] of [
     [5, 5],
     [440, 5],

@@ -17,10 +17,14 @@ export default function Home() {
   const canvas = useRef(),
     video = useRef(),
     game = useRef(),
+    request = useRef(0),
     dialog = useRef();
   const [score, update] = useState([0, 0]),
     [paused, pause] = useState(false),
     [camera, setCamera] = useState(false),
+    [devices, setDevices] = useState([]),
+    [device, setDevice] = useState(""),
+    [connecting, setConnecting] = useState(false),
     [status, message] = useState(""),
     [points, mark] = useState([]),
     [panel, show] = useState(""),
@@ -29,7 +33,7 @@ export default function Home() {
     [ready, setReady] = useState(false);
   function open(p) {
     show(p);
-    dialog.current.showModal();
+    if (!dialog.current.open) dialog.current.showModal();
   }
   function toggle() {
     pause(game.current.toggle());
@@ -39,21 +43,38 @@ export default function Home() {
     pause(false);
   }
   function simulation() {
+    request.current++;
+    setConnecting(false);
     game.current.stop();
     setCamera(false);
     message("");
   }
-  async function connect() {
+  async function connect(id = device) {
+    const attempt = ++request.current;
+    setConnecting(true);
+    mark([]);
     setCamera(true);
     message("Connecting camera…");
     try {
-      if (await game.current.start()) {
+      if (await game.current.start(id)) {
+        if (attempt !== request.current) return;
+        setConnecting(false);
+        video.current.srcObject.getVideoTracks()[0].onended = () => {
+          if (attempt !== request.current) return;
+          simulation();
+          setDevice("");
+          dialog.current.close();
+          message("Camera disconnected. Choose another camera in Settings.");
+        };
         message("Camera active");
         mark([]);
         open("Calibrate camera");
       }
     } catch (e) {
+      if (attempt !== request.current) return;
       simulation();
+      setDevice("");
+      dialog.current.close();
       message(
         e.name === "NotAllowedError"
           ? "Camera permission denied. Allow camera access and retry."
@@ -63,6 +84,31 @@ export default function Home() {
       );
     }
   }
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.enumerateDevices) return;
+    let generation = 0;
+    async function refresh() {
+      const token = ++generation;
+      try {
+        const inputs = (await media.enumerateDevices()).filter(
+          (d) => d.kind === "videoinput" && d.deviceId,
+        );
+        if (token !== generation) return;
+        setDevices(inputs);
+        if (!camera)
+          setDevice((id) => (inputs.some((d) => d.deviceId === id) ? id : ""));
+      } catch {
+        // The browser may still allow the default camera.
+      }
+    }
+    refresh();
+    media.addEventListener("devicechange", refresh);
+    return () => {
+      generation++;
+      media.removeEventListener("devicechange", refresh);
+    };
+  }, [camera, connecting, panel]);
   useEffect(() => {
     if (ready) game.current.preview = preview;
   }, [preview, ready]);
@@ -244,6 +290,37 @@ export default function Home() {
             exits fullscreen.
           </p>
         )}
+        {(panel === "Settings" || panel === "Calibrate camera") && (
+          <>
+            <label>
+              Camera source
+              <select
+                style={{ maxWidth: "65%" }}
+                disabled={connecting}
+                value={device}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setDevice(id);
+                  if (camera) connect(id);
+                }}
+              >
+                <option value="">Browser default</option>
+                {devices.map((d, i) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || "Camera " + (i + 1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {connecting ? (
+              <p>Connecting camera…</p>
+            ) : (
+              !devices.length && (
+                <p>Select Camera and allow access to list available cameras.</p>
+              )
+            )}
+          </>
+        )}
         <div hidden={panel !== "Settings"}>
           <label>
             Ball speed
@@ -282,7 +359,7 @@ export default function Home() {
             </select>
           </label>
         </div>
-        <div hidden={panel !== "Calibrate camera"}>
+        <div hidden={panel !== "Calibrate camera" || connecting}>
           <p>
             Click the floor corners in display order. Start at the top left,
             then top right, bottom right and bottom left. {points.length}/4
