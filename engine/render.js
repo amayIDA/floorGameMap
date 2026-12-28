@@ -173,3 +173,77 @@ export function draw(c, b, players, mouse) {
   c.fillRect(-25, -25, 50, 50);
   c.restore();
 }
+const bones = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [27, 31],
+  [24, 26],
+  [26, 28],
+  [28, 32],
+];
+
+export function cameraPreview(c, video, poses, players, h) {
+  const ratio = video.videoWidth / video.videoHeight;
+  const w = Math.min(208, h * 0.25 * ratio);
+  const height = w / ratio;
+  c.save();
+  c.translate(1100 - w - 14, h - height - 14);
+  c.beginPath();
+  c.roundRect(0, 0, w, height, 9);
+  c.shadowColor = "#0009";
+  c.shadowBlur = 14;
+  c.fillStyle = "#091013";
+  c.fill();
+  c.shadowBlur = 0;
+  c.strokeStyle = "#ffffff99";
+  c.lineWidth = 2;
+  c.stroke();
+  c.clip();
+  c.drawImage(video, 0, 0, w, height);
+  c.lineCap = "round";
+  for (const pose of poses) {
+    c.beginPath();
+    for (const [a, b] of bones) {
+      if (pose[a].visibility < 0.45 || pose[b].visibility < 0.45) continue;
+      c.moveTo(pose[a].x * w, pose[a].y * height);
+      c.lineTo(pose[b].x * w, pose[b].y * height);
+    }
+    c.strokeStyle = "#001822";
+    c.lineWidth = 3.5;
+    c.stroke();
+    c.strokeStyle = "#5eeaff";
+    c.lineWidth = 1.8;
+    c.stroke();
+  }
+  for (const { source } of players) {
+    if (!source) continue;
+    circle(c, source.x * w, source.y * height, 4);
+    c.fillStyle = "#c0fa60";
+    c.fill();
+    c.strokeStyle = "#102000";
+    c.stroke();
+  }
+  c.fillStyle = "#070d11db";
+  c.beginPath();
+  c.roundRect(5, 5, 65, 17, 5);
+  c.fill();
+  c.fillStyle = "#c0fa60";
+  circle(c, 13, 13.5, 2.5);
+  c.fill();
+  c.fillStyle = "white";
+  c.font = "bold 9px Arial";
+  c.fillText(
+    poses.length + (poses.length === 1 ? " person" : " people"),
+    20,
+    17,
+  );
+  c.restore();
+}

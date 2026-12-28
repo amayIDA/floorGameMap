@@ -44,6 +44,29 @@ try {
     await p.locator("video").click({ position: { x, y } });
   await click("Apply calibration");
   await p.getByText(/tracking points/).waitFor();
+  const inset = () =>
+    p.locator("canvas").evaluate((canvas) => {
+      const ctx = canvas.getContext("2d");
+      const scale = canvas.width / 1100;
+      const image = ctx.getImageData(
+        canvas.width - 120 * scale,
+        canvas.height - 92 * scale,
+        85 * scale,
+        65 * scale,
+      );
+      return (
+        image.data.reduce((sum, v, i) => (i % 4 === 1 ? sum + v : sum), 0) /
+        (image.width * image.height)
+      );
+    });
+  const visible = await inset();
+  await p.keyboard.press("v");
+  await p.waitForTimeout(300);
+  const hidden = await inset();
+  assert.ok(Math.abs(visible - hidden) > 10);
+  await p.keyboard.press("v");
+  await p.waitForTimeout(300);
+  assert.ok(Math.abs((await inset()) - hidden) > 10);
   await click("Simulation");
   console.log("Passed");
 } finally {

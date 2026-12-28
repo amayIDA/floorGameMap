@@ -25,6 +25,7 @@ export default function Home() {
     [points, mark] = useState([]),
     [panel, show] = useState(""),
     [fps, setFPS] = useState(0),
+    [preview, setPreview] = useState(true),
     [ready, setReady] = useState(false);
   function open(p) {
     show(p);
@@ -63,6 +64,9 @@ export default function Home() {
     }
   }
   useEffect(() => {
+    if (ready) game.current.preview = preview;
+  }, [preview, ready]);
+  useEffect(() => {
     let disposed = false;
     import(/* webpackIgnore: true */ "/game/arena.js")
       .then(({ mount }) => {
@@ -91,6 +95,7 @@ export default function Home() {
         toggle();
       }
       if (e.code === "KeyR") reset();
+      if (e.code === "KeyV") setPreview((visible) => !visible);
       if (e.code === "KeyF")
         document.fullscreenElement
           ? document.exitFullscreen()
@@ -234,8 +239,9 @@ export default function Home() {
             scores.
             <br />
             <br />
-            Choose Camera to track up to four players. Use F for fullscreen,
-            Space to pause and R to reset. Escape exits fullscreen.
+            Choose Camera to track up to four players. Use F for fullscreen, V
+            to toggle the camera preview, Space to pause and R to reset. Escape
+            exits fullscreen.
           </p>
         )}
         <div hidden={panel !== "Settings"}>
@@ -248,6 +254,14 @@ export default function Home() {
               step=".1"
               defaultValue="1"
               onChange={(e) => (game.current.speed = +e.target.value)}
+            />
+          </label>
+          <label>
+            Show camera preview (V)
+            <input
+              type="checkbox"
+              checked={preview}
+              onChange={(e) => setPreview(e.target.checked)}
             />
           </label>
           <label>

@@ -1,4 +1,4 @@
-import { pitch, draw } from "./render.js";
+import { pitch, draw, cameraPreview } from "./render.js";
 import { FilesetResolver, PoseLandmarker } from "@mediapipe/tasks-vision";
 function projection(points) {
   const a = points.flatMap(([x, y], i) => {
@@ -38,6 +38,7 @@ export function mount(canvas, video, update, fps, message) {
     score,
     paused = false,
     players = [],
+    poses = [],
     stream,
     model,
     version = 0,
@@ -88,6 +89,7 @@ export function mount(canvas, video, update, fps, message) {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     video.srcObject = null;
+    poses = [];
     players = [];
     lastVideo = -1;
   }
@@ -130,7 +132,8 @@ export function mount(canvas, video, update, fps, message) {
       return;
     lastVideo = video.currentTime;
     const next = [];
-    for (let pose of model.detectForVideo(video, t).landmarks) {
+    poses = model.detectForVideo(video, t).landmarks;
+    for (let pose of poses) {
       let feet = [pose[31], pose[32]].filter((p) => p.visibility > 0.45);
       if (api.body || !feet.length)
         feet = [
@@ -153,7 +156,7 @@ export function mount(canvas, video, update, fps, message) {
           }
         }
         if (old) players.splice(players.indexOf(old), 1);
-        next.push({ ...(old || target), target });
+        next.push({ ...(old || target), target, source: p });
       }
     }
     players = next;
@@ -235,6 +238,8 @@ export function mount(canvas, video, update, fps, message) {
         c.fillText("Paused · Space to resume", 550, h / 2);
       }
     }
+    if (stream && api.preview && video.readyState >= 2)
+      cameraPreview(c, video, poses, players, h);
     count++;
     if (t - since >= 1000) {
       fps(Math.round((count * 1000) / (t - since)));
@@ -249,6 +254,7 @@ export function mount(canvas, video, update, fps, message) {
     stop,
     speed: 1,
     markers: true,
+    preview: true,
     toggle: () => (paused = !paused),
     map(points) {
       let f = projection(points);
